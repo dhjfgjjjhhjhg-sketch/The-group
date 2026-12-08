@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FilesBrowserView } from './components/FilesBrowserView';
 import { HomeView } from './components/HomeView';
 import { SettingsView } from './components/SettingsView';
 import { SideMenu } from './components/SideMenu';
+import { SplashScreen } from './components/SplashScreen';
 import { TopBar } from './components/TopBar';
 import {
+  BrowserSectionId,
   CategoryId,
-  FILES_BY_SECTION,
   FileEntry,
   FontSizeOption,
   HOME_CATEGORIES,
@@ -16,6 +17,11 @@ import {
   ThemeOption,
 } from './data/filesData';
 import { LANGUAGE_OPTIONS, TRANSLATIONS } from './i18n/translations';
+import {
+  detectCategoriesForEntry,
+  getFileUniqueKey,
+  pickDeviceFiles,
+} from './utils/fileScanner';
 
 const DEFAULT_CATEGORY_ORDER: CategoryId[] = HOME_CATEGORIES.map((c) => c.id);
 
@@ -55,6 +61,21 @@ function readStoredLanguage(): LanguageOption {
   return 'he';
 }
 
+function readStoredStringArray(key: string): string[] {
+  try {
+    const saved = window.localStorage.getItem(key);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((item): item is string => typeof item === 'string');
+      }
+    }
+  } catch {
+    // ignore storage access issues
+  }
+  return [];
+}
+
 function readStoredHiddenCategories(): CategoryId[] {
   try {
     const saved = window.localStorage.getItem('myfiles_hidden_categories');
@@ -84,6 +105,55 @@ function readStoredCategoryOrder(): CategoryId[] {
     // ignore storage access issues
   }
   return DEFAULT_CATEGORY_ORDER;
+}
+
+function mergeFileEntries(existing: FileEntry[], incoming: FileEntry[]): FileEntry[] {
+  const byKey = new Map<string, FileEntry>();
+  for (const item of existing) {
+    byKey.set(getFileUniqueKey(item), item);
+  }
+  for (const item of incoming) {
+    const key = getFileUniqueKey(item);
+    const prev = byKey.get(key);
+    if (prev) {
+      const mergedSections = Array.from(
+        new Set([...(prev.taggedSections ?? []), ...(item.taggedSections ?? [])])
+      );
+      byKey.set(key, { ...item, taggedSections: mergedSections });
+    } else {
+      byKey.set(key, item);
+    }
+  }
+  return Array.from(byKey.values());
+}
+
+function mergeFolderTrees(existing: FileEntry[], incoming: FileEntry[]): FileEntry[] {
+  const result = new Map<string, FileEntry>();
+
+  for (const node of existing) {
+    result.set(`${node.kind}::${node.name}`, node);
+  }
+
+  for (const node of incoming) {
+    const key = `${node.kind}::${node.name}`;
+    const prev = result.get(key);
+    if (prev && prev.kind === 'folder' && node.kind === 'folder') {
+      const mergedChildren = mergeFolderTrees(prev.children ?? [], node.children ?? []);
+      result.set(key, {
+        ...node,
+        children: mergedChildren,
+        size: `${mergedChildren.length}`,
+      });
+    } else {
+      result.set(key, node);
+    }
+  }
+
+  return Array.from(result.values()).sort((a, b) => {
+    if (a.kind === 'folder' && b.kind !== 'folder') return -1;
+    if (a.kind !== 'folder' && b.kind === 'folder') return 1;
+    return a.name.localeCompare(b.name);
+  });
 }
 
 function triggerButtonPressFeedback(
@@ -121,12 +191,14 @@ function triggerButtonPressFeedback(
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<SectionId>('home');
-  const [currentFolder, setCurrentFolder] = useState<FileEntry | null>(null);
+  const [folderStack, setFolderStack] = useState<FileEntry[]>([]);
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('grid');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<FileEntry | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
   const [isReorderMode, setIsReorderMode] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
+  const [splashFading, setSplashFading] = useState(false);
   const [fontSize, setFontSize] = useState<FontSizeOption>(readStoredFontSize);
   const [theme, setTheme] = useState<ThemeOption>(readStoredTheme);
   const [language, setLanguage] = useState<LanguageOption>(readStoredLanguage);
@@ -136,6 +208,30 @@ export default function App() {
   const [categoryOrder, setCategoryOrder] = useState<CategoryId[]>(
     readStoredCategoryOrder
   );
+
+  const [scannedFiles, setScannedFiles] = useState<FileEntry[]>([]);
+  const [phoneTree, setPhoneTree] = useState<FileEntry[]>([]);
+  const [sdTree, setSdTree] = useState<FileEntry[]>([]);
+  const [isScanning, setIsScanning] = useState(false);
+  const [likedFileKeys, setLikedFileKeys] = useState<string[]>(() =>
+    readStoredStringArray('myfiles_liked_keys')
+  );
+  const [savedFileKeys, setSavedFileKeys] = useState<string[]>(() =>
+    readStoredStringArray('myfiles_saved_keys')
+  );
+
+  useEffect(() => {
+    const fadeTimer = window.setTimeout(() => {
+      setSplashFading(true);
+    }, 2700);
+    const hideTimer = window.setTimeout(() => {
+      setShowSplash(false);
+    }, 3000);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, []);
 
   const t = TRANSLATIONS[language];
   const langConfig = LANGUAGE_OPTIONS.find((item) => item.id === language) ?? LANGUAGE_OPTIONS[0];
@@ -193,6 +289,22 @@ export default function App() {
   }, [categoryOrder]);
 
   useEffect(() => {
+    try {
+      window.localStorage.setItem('myfiles_liked_keys', JSON.stringify(likedFileKeys));
+    } catch {
+      // ignore storage access issues
+    }
+  }, [likedFileKeys]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('myfiles_saved_keys', JSON.stringify(savedFileKeys));
+    } catch {
+      // ignore storage access issues
+    }
+  }, [savedFileKeys]);
+
+  useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
       const button = target?.closest('button');
@@ -219,7 +331,7 @@ export default function App() {
   const handleSelectSection = (section: SectionId) => {
     window.setTimeout(() => {
       setActiveSection(section);
-      setCurrentFolder(null);
+      setFolderStack([]);
       setSelectedFile(null);
       setIsEditMode(false);
       setIsReorderMode(false);
@@ -228,7 +340,7 @@ export default function App() {
 
   const handleOpenSettings = () => {
     setActiveSection('settings');
-    setCurrentFolder(null);
+    setFolderStack([]);
     setSelectedFile(null);
     setIsEditMode(false);
     setIsReorderMode(false);
@@ -248,8 +360,8 @@ export default function App() {
 
   const handleBack = () => {
     window.setTimeout(() => {
-      if (currentFolder) {
-        setCurrentFolder(null);
+      if (folderStack.length > 0) {
+        setFolderStack((prev) => prev.slice(0, -1));
         setSelectedFile(null);
         return;
       }
@@ -268,20 +380,100 @@ export default function App() {
     setHiddenCategoryIds((prev) => prev.filter((item) => item !== id));
   };
 
+  const handlePickDeviceFiles = async (mode: 'folder' | 'files') => {
+    if (activeSection === 'home' || activeSection === 'settings') return;
+    const targetSection: BrowserSectionId = activeSection;
+
+    setIsScanning(true);
+    try {
+      const result = await pickDeviceFiles(mode, language, targetSection);
+      if (!result) return;
+
+      setScannedFiles((prev) => mergeFileEntries(prev, result.flatFiles));
+      if (targetSection === 'sd') {
+        setSdTree((prev) => mergeFolderTrees(prev, result.folderTree));
+      } else if (targetSection === 'phone') {
+        setPhoneTree((prev) => mergeFolderTrees(prev, result.folderTree));
+      } else if (phoneTree.length === 0) {
+        setPhoneTree((prev) => mergeFolderTrees(prev, result.folderTree));
+      }
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
+  const handleToggleLike = (entry: FileEntry) => {
+    const key = getFileUniqueKey(entry);
+    setLikedFileKeys((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
+    );
+  };
+
+  const handleToggleSave = (entry: FileEntry) => {
+    const key = getFileUniqueKey(entry);
+    setSavedFileKeys((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
+    );
+  };
+
+  const sectionItemsBySection = useMemo<Record<BrowserSectionId, FileEntry[]>>(() => {
+    const likedSet = new Set(likedFileKeys);
+    const savedSet = new Set(savedFileKeys);
+
+    const grouped: Record<BrowserSectionId, FileEntry[]> = {
+      apps: [],
+      downloads: [],
+      bluetooth: [],
+      recordings: [],
+      gallery: [],
+      documents: [],
+      liked: [],
+      saved: [],
+      recent: [],
+      phone: phoneTree,
+      sd: sdTree,
+    };
+
+    for (const entry of scannedFiles) {
+      const categories = detectCategoriesForEntry(entry);
+      for (const cat of categories) {
+        if (cat !== 'phone' && cat !== 'sd' && cat !== 'liked' && cat !== 'saved' && cat !== 'recent') {
+          grouped[cat].push(entry);
+        }
+      }
+      const key = getFileUniqueKey(entry);
+      if (likedSet.has(key)) grouped.liked.push(entry);
+      if (savedSet.has(key)) grouped.saved.push(entry);
+    }
+
+    grouped.recent = [...scannedFiles].sort(
+      (a, b) => (b.lastModifiedMs ?? 0) - (a.lastModifiedMs ?? 0)
+    );
+
+    return grouped;
+  }, [likedFileKeys, phoneTree, scannedFiles, savedFileKeys, sdTree]);
+
+  const currentFolder = folderStack[folderStack.length - 1] ?? null;
+
   const activeItems =
     activeSection === 'home' || activeSection === 'settings'
       ? []
-      : currentFolder?.children ?? FILES_BY_SECTION[activeSection];
+      : currentFolder?.children ?? sectionItemsBySection[activeSection];
 
   const activeBrowserTitle = currentFolder
     ? currentFolder.name
     : t.sections[activeSection];
+
+  const selectedFileKey = selectedFile ? getFileUniqueKey(selectedFile) : null;
+  const isSelectedLiked = selectedFileKey ? likedFileKeys.includes(selectedFileKey) : false;
+  const isSelectedSaved = selectedFileKey ? savedFileKeys.includes(selectedFileKey) : false;
 
   return (
     <div
       style={{ touchAction: 'pan-y' }}
       className="min-h-screen bg-[#f6f8fb] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col transition-colors duration-200"
     >
+      {showSplash && <SplashScreen title={t.appTitle} fadingOut={splashFading} />}
       <TopBar
         t={t}
         isRtl={isRtl}
@@ -340,9 +532,16 @@ export default function App() {
             items={activeItems}
             layoutMode={layoutMode}
             selectedFile={selectedFile}
+            isScanning={isScanning}
+            isSelectedLiked={isSelectedLiked}
+            isSelectedSaved={isSelectedSaved}
             onChangeLayout={setLayoutMode}
+            onPickDeviceFolder={() => handlePickDeviceFiles('folder')}
+            onPickDeviceFiles={() => handlePickDeviceFiles('files')}
+            onToggleLike={handleToggleLike}
+            onToggleSave={handleToggleSave}
             onOpenFolder={(folder) => {
-              setCurrentFolder(folder);
+              setFolderStack((prev) => [...prev, folder]);
               setSelectedFile(null);
             }}
             onSelectFile={(file) => setSelectedFile(file)}

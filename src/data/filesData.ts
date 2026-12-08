@@ -23,8 +23,12 @@ export interface FileEntry {
   name: string;
   kind: FileKind;
   size: string;
+  sizeBytes?: number;
   modified: string;
+  lastModifiedMs?: number;
   path: string;
+  file?: File;
+  taggedSections?: BrowserSectionId[];
   children?: FileEntry[];
 }
 

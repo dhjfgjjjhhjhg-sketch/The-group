@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { Smartphone } from 'lucide-react';
 import { SectionId } from '../data/filesData';
 import { Translations } from '../i18n/translations';
@@ -37,7 +37,7 @@ const INITIAL_DRAG: DragState = {
   lastX: 0,
   lastTime: 0,
   velocityX: 0,
-  width: 320,
+  width: 250,
   lockedAxis: 'none',
   didDrag: false,
 };
@@ -55,14 +55,13 @@ export function SideMenu({
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState>({ ...INITIAL_DRAG });
   const suppressClickUntilRef = useRef<number>(0);
-  const resetTimerRef = useRef<number | null>(null);
   const isOpenRef = useRef(isOpen);
   isOpenRef.current = isOpen;
   const isRtlRef = useRef(isRtl);
   isRtlRef.current = isRtl;
 
   const getDrawerWidth = useCallback(() => {
-    return drawerRef.current?.offsetWidth || Math.min(window.innerWidth * 0.82, 320);
+    return drawerRef.current?.offsetWidth || Math.min(window.innerWidth * 0.68, 250);
   }, []);
 
   const clearInlineStyles = useCallback(() => {
@@ -78,6 +77,10 @@ export function SideMenu({
       backdrop.style.opacity = '';
     }
   }, []);
+
+  useLayoutEffect(() => {
+    clearInlineStyles();
+  }, [isOpen, clearInlineStyles]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -112,12 +115,6 @@ export function SideMenu({
       if (!openState) {
         if (event.clientY <= 64) return;
         if (target?.closest('[role="dialog"], [role="menu"], [data-reorder-tile="true"]')) return;
-      }
-
-      if (resetTimerRef.current !== null) {
-        window.clearTimeout(resetTimerRef.current);
-        resetTimerRef.current = null;
-        clearInlineStyles();
       }
 
       dragRef.current = {
@@ -211,6 +208,7 @@ export function SideMenu({
       const velocityX = state.velocityX;
       const mode = state.mode;
       const rtl = isRtlRef.current;
+      const isCancel = event.type === 'pointercancel';
 
       if (state.didDrag) {
         suppressClickUntilRef.current = performance.now() + 120;
@@ -225,48 +223,49 @@ export function SideMenu({
 
       const drawer = drawerRef.current;
       const backdrop = backdropRef.current;
-      const closedTransform = rtl ? 'translate3d(-100%, 0, 0)' : 'translate3d(100%, 0, 0)';
-
-      if (drawer) {
-        drawer.style.transition = 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)';
-      }
-      if (backdrop) {
-        backdrop.style.transition = 'opacity 320ms ease-out';
-      }
 
       if (mode === 'close') {
-        const movedTowardClose = rtl ? -dx : dx;
-        const closeVelocity = rtl ? -velocityX : velocityX;
+        const movedTowardClose = isCancel ? 0 : rtl ? -dx : dx;
+        const closeVelocity = isCancel ? 0 : rtl ? -velocityX : velocityX;
         const clampedClose = Math.max(0, Math.min(width, movedTowardClose));
-        const shouldClose = clampedClose > width * 0.38 || (clampedClose > 48 && closeVelocity > 0.6);
+        const shouldClose =
+          !isCancel &&
+          (clampedClose > width * 0.38 || (clampedClose > 48 && closeVelocity > 0.6));
 
         if (shouldClose) {
-          if (drawer) drawer.style.transform = closedTransform;
-          if (backdrop) backdrop.style.opacity = '0';
           onClose();
         } else {
-          if (drawer) drawer.style.transform = 'translate3d(0, 0, 0)';
-          if (backdrop) backdrop.style.opacity = '1';
+          if (drawer) {
+            drawer.style.transition = '';
+            void drawer.offsetWidth;
+            drawer.style.transform = '';
+          }
+          if (backdrop) {
+            backdrop.style.transition = '';
+            backdrop.style.opacity = '';
+          }
         }
       } else {
-        const openedPx = Math.max(0, Math.min(width, rtl ? dx : -dx));
-        const openVelocity = rtl ? velocityX : -velocityX;
-        const shouldOpen = openedPx > width * 0.42 || (openedPx > 56 && openVelocity > 0.6);
+        const openedPx = isCancel ? 0 : Math.max(0, Math.min(width, rtl ? dx : -dx));
+        const openVelocity = isCancel ? 0 : rtl ? velocityX : -velocityX;
+        const shouldOpen =
+          !isCancel &&
+          (openedPx > width * 0.42 || (openedPx > 56 && openVelocity > 0.6));
 
         if (shouldOpen) {
-          if (drawer) drawer.style.transform = 'translate3d(0, 0, 0)';
-          if (backdrop) backdrop.style.opacity = '1';
           onOpen();
         } else {
-          if (drawer) drawer.style.transform = closedTransform;
-          if (backdrop) backdrop.style.opacity = '0';
+          if (drawer) {
+            drawer.style.transition = '';
+            void drawer.offsetWidth;
+            drawer.style.transform = '';
+          }
+          if (backdrop) {
+            backdrop.style.transition = '';
+            backdrop.style.opacity = '';
+          }
         }
       }
-
-      resetTimerRef.current = window.setTimeout(() => {
-        clearInlineStyles();
-        resetTimerRef.current = null;
-      }, 330);
     };
 
     window.addEventListener('pointerdown', handlePointerDown);
@@ -279,9 +278,6 @@ export function SideMenu({
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', finishDrag);
       window.removeEventListener('pointercancel', finishDrag);
-      if (resetTimerRef.current !== null) {
-        window.clearTimeout(resetTimerRef.current);
-      }
       document.body.style.userSelect = '';
     };
   }, [clearInlineStyles, getDrawerWidth, onClose, onOpen]);
@@ -321,18 +317,21 @@ export function SideMenu({
         aria-modal="true"
         aria-label={t.navMenuAria}
         style={{ touchAction: 'none' }}
-        className={`relative h-full w-[82vw] max-w-[320px] bg-white dark:bg-slate-900 border-s border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`relative h-full w-[68vw] max-w-[250px] bg-white dark:bg-slate-900 border-s border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isOpen ? 'drawer-open pointer-events-auto' : `${closedClass} pointer-events-none`
         }`}
       >
-        <div className="h-16 px-5 border-b border-slate-200/80 dark:border-slate-800 flex items-center">
+        <div className="h-16 px-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center">
           <span className="text-lg font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
             {t.appTitle}
           </span>
         </div>
 
-        <nav style={{ touchAction: 'none' }} className="flex-1 overflow-y-auto p-4 space-y-2">
-          <div className="pt-1 pb-1 px-2">
+        <nav
+          style={{ touchAction: 'none' }}
+          className="flex-1 overflow-y-auto p-3.5 pb-5 flex flex-col justify-end space-y-2"
+        >
+          <div className="pt-1 pb-1 px-1.5">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               {t.storageLocations}
             </p>
@@ -341,15 +340,15 @@ export function SideMenu({
           <button
             type="button"
             onClick={() => handleNavigate('phone')}
-            className={`w-full p-3.5 rounded-2xl border text-start transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 ${
+            className={`w-full p-3 rounded-2xl border text-start transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 ${
               activeSection === 'phone'
                 ? 'bg-blue-50/70 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-slate-900 dark:text-slate-100'
                 : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
             }`}
           >
             <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 shrink-0">
-                <Smartphone className="w-5 h-5" aria-hidden="true" />
+              <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 shrink-0">
+                <Smartphone className="w-4 h-4" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
@@ -362,15 +361,15 @@ export function SideMenu({
           <button
             type="button"
             onClick={() => handleNavigate('sd')}
-            className={`w-full p-3.5 rounded-2xl border text-start transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 ${
+            className={`w-full p-3 rounded-2xl border text-start transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 ${
               activeSection === 'sd'
                 ? 'bg-teal-50/70 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-slate-900 dark:text-slate-100'
                 : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
             }`}
           >
             <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0">
-                <SdCardIcon className="w-5 h-5" />
+              <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0">
+                <SdCardIcon className="w-4 h-4" />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">

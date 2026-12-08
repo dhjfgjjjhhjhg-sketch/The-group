@@ -38,6 +38,16 @@ export interface Translations {
   dark: string;
   language: string;
   languageAria: string;
+  pickFolder: string;
+  pickFiles: string;
+  addFromDevice: string;
+  scanningFiles: string;
+  likeAction: string;
+  likedAction: string;
+  saveAction: string;
+  savedAction: string;
+  openFileAction: string;
+  emptyFavoritesHint: string;
 }
 
 export const LANGUAGE_OPTIONS: { id: LanguageOption; label: string; dir: 'rtl' | 'ltr' }[] = [
@@ -110,6 +120,16 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     dark: 'כהה',
     language: 'שפה',
     languageAria: 'בחירת שפה',
+    pickFolder: 'בחר תיקייה מהמכשיר',
+    pickFiles: 'בחר קבצים',
+    addFromDevice: 'הוסף מהמכשיר',
+    scanningFiles: 'סורק קבצים...',
+    likeAction: 'אהבתי',
+    likedAction: 'באהבתי',
+    saveAction: 'שמור',
+    savedAction: 'נשמר',
+    openFileAction: 'הורד / פתח קובץ',
+    emptyFavoritesHint: 'סמנו קבצים בלחיצה עליהם כדי להוסיף אותם לכאן.',
   },
   ar: {
     appTitle: 'ملفاتي',
@@ -173,6 +193,16 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     dark: 'داكن',
     language: 'اللغة',
     languageAria: 'اختيار اللغة',
+    pickFolder: 'اختر مجلدًا من الجهاز',
+    pickFiles: 'اختر ملفات',
+    addFromDevice: 'إضافة من الجهاز',
+    scanningFiles: 'جارٍ فحص الملفات...',
+    likeAction: 'إعجاب',
+    likedAction: 'معجب به',
+    saveAction: 'حفظ',
+    savedAction: 'محفوظ',
+    openFileAction: 'فتح / تنزيل الملف',
+    emptyFavoritesHint: 'اضغط على أي ملف لإضافته إلى هنا.',
   },
   ru: {
     appTitle: 'Мои файлы',
@@ -242,6 +272,16 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     dark: 'Тёмная',
     language: 'Язык',
     languageAria: 'Выбор языка',
+    pickFolder: 'Выбрать папку на устройстве',
+    pickFiles: 'Выбрать файлы',
+    addFromDevice: 'Добавить с устройства',
+    scanningFiles: 'Сканирование файлов...',
+    likeAction: 'Нравится',
+    likedAction: 'Понравилось',
+    saveAction: 'Сохранить',
+    savedAction: 'Сохранено',
+    openFileAction: 'Открыть / скачать',
+    emptyFavoritesHint: 'Нажмите на любой файл, чтобы добавить его сюда.',
   },
   en: {
     appTitle: 'My Files',
@@ -305,5 +345,15 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     dark: 'Dark',
     language: 'Language',
     languageAria: 'Select language',
+    pickFolder: 'Choose device folder',
+    pickFiles: 'Choose files',
+    addFromDevice: 'Add from device',
+    scanningFiles: 'Scanning files...',
+    likeAction: 'Like',
+    likedAction: 'Liked',
+    saveAction: 'Save',
+    savedAction: 'Saved',
+    openFileAction: 'Open / Download',
+    emptyFavoritesHint: 'Open any file to mark it here.',
   },
 };
