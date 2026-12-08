@@ -24,17 +24,6 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK 34 components
-        run: |
-          SDKMANAGER=$(command -v sdkmanager || find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -name sdkmanager -type f 2>/dev/null | head -n 1)
-          if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-            "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
-          fi
-
       - name: Install dependencies and build web app
         run: |
           npm install --legacy-peer-deps
@@ -43,11 +32,35 @@ jobs:
       - name: Setup Capacitor Android project
         run: |
           npm install --legacy-peer-deps @capacitor/core@^6.2.0 @capacitor/cli@^6.2.0 @capacitor/android@^6.2.0 @capacitor/filesystem@^6.0.0
-          npx cap add android
+          npx --no-install cap add android
 
       - name: Configure Android permissions and app icon
         run: |
-          node .github/scripts/configure-android.mjs
+          node << 'EOF'
+          const fs = require('node:fs');
+          const manifestPath = 'android/app/src/main/AndroidManifest.xml';
+          let xml = fs.readFileSync(manifestPath, 'utf8');
+          const permissions = [
+            'android.permission.READ_EXTERNAL_STORAGE',
+            'android.permission.WRITE_EXTERNAL_STORAGE',
+            'android.permission.READ_MEDIA_IMAGES',
+            'android.permission.READ_MEDIA_VIDEO',
+            'android.permission.READ_MEDIA_AUDIO',
+            'android.permission.MANAGE_EXTERNAL_STORAGE',
+          ]
+            .map((p) => `    <uses-permission android:name="${p}" />`)
+            .join('\n');
+          if (!xml.includes('READ_EXTERNAL_STORAGE')) {
+            xml = xml.replace('</manifest>', `${permissions}\n</manifest>`);
+          }
+          if (!xml.includes('requestLegacyExternalStorage')) {
+            xml = xml.replace(
+              /<application\b/,
+              '<application\n        android:requestLegacyExternalStorage="true"'
+            );
+          }
+          fs.writeFileSync(manifestPath, xml, 'utf8');
+          EOF
           if command -v convert >/dev/null 2>&1 && [ -f public/app-icon.jpg ]; then
             rm -rf android/app/src/main/res/mipmap-anydpi-v26
             for pair in "mipmap-mdpi:48" "mipmap-hdpi:72" "mipmap-xhdpi:96" "mipmap-xxhdpi:144" "mipmap-xxxhdpi:192"; do
@@ -61,10 +74,13 @@ jobs:
 
       - name: Sync Capacitor and build Debug APK
         run: |
-          npx cap sync android
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          mkdir -p "$SDK_DIR/licenses"
+          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n" > "$SDK_DIR/licenses/android-sdk-license"
+          npx --no-install cap sync android
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
