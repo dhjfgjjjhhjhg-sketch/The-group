@@ -28,6 +28,7 @@ export interface FileEntry {
   lastModifiedMs?: number;
   path: string;
   file?: File;
+  uri?: string;
   taggedSections?: BrowserSectionId[];
   children?: FileEntry[];
 }
@@ -57,7 +58,7 @@ export const HOME_CATEGORIES: CategoryMeta[] = [
   },
   {
     id: 'bluetooth',
-    title: 'שליחה בבלוטוס',
+    title: 'שיתוף בלוטוס',
     accentBg: 'bg-sky-50 dark:bg-sky-950/45',
     accentText: 'text-sky-600 dark:text-sky-400',
     accentBorder: 'border-sky-100 dark:border-sky-900/60',
@@ -120,7 +121,7 @@ export const SECTION_TITLES: Record<SectionId, string> = {
   settings: 'הגדרות',
   apps: 'אפליקציות',
   downloads: 'הורדות',
-  bluetooth: 'שליחה בבלוטוס',
+  bluetooth: 'שיתוף בלוטוס',
   recordings: 'הקלטות',
   gallery: 'גלריה',
   documents: 'מסמכים',

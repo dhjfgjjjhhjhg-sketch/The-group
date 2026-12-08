@@ -347,7 +347,7 @@ export function SideMenu({
             }`}
           >
             <div className="flex items-center gap-3">
-              <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 shrink-0">
+              <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
                 <Smartphone className="w-4 h-4" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">

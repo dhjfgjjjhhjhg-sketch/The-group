@@ -48,6 +48,9 @@ export interface Translations {
   savedAction: string;
   openFileAction: string;
   emptyFavoritesHint: string;
+  shareApp: string;
+  shareAppText: string;
+  linkCopied: string;
 }
 
 export const LANGUAGE_OPTIONS: { id: LanguageOption; label: string; dir: 'rtl' | 'ltr' }[] = [
@@ -65,7 +68,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
       settings: 'הגדרות',
       apps: 'אפליקציות',
       downloads: 'הורדות',
-      bluetooth: 'שליחה בבלוטוס',
+      bluetooth: 'שיתוף בלוטוס',
       recordings: 'הקלטות',
       gallery: 'גלריה',
       documents: 'מסמכים',
@@ -130,6 +133,9 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     savedAction: 'נשמר',
     openFileAction: 'הורד / פתח קובץ',
     emptyFavoritesHint: 'סמנו קבצים בלחיצה עליהם כדי להוסיף אותם לכאן.',
+    shareApp: 'שיתוף אפליקציה',
+    shareAppText: 'הורידו ונסו את אפליקציית הקבצים שלי:',
+    linkCopied: 'הקישור הועתק לשיתוף',
   },
   ar: {
     appTitle: 'ملفاتي',
@@ -203,6 +209,9 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     savedAction: 'محفوظ',
     openFileAction: 'فتح / تنزيل الملف',
     emptyFavoritesHint: 'اضغط على أي ملف لإضافته إلى هنا.',
+    shareApp: 'مشاركة التطبيق',
+    shareAppText: 'جرّب تطبيق ملفاتي:',
+    linkCopied: 'تم نسخ الرابط للمشاركة',
   },
   ru: {
     appTitle: 'Мои файлы',
@@ -282,6 +291,9 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     savedAction: 'Сохранено',
     openFileAction: 'Открыть / скачать',
     emptyFavoritesHint: 'Нажмите на любой файл, чтобы добавить его сюда.',
+    shareApp: 'Поделиться приложением',
+    shareAppText: 'Попробуйте приложение «Мои файлы»:',
+    linkCopied: 'Ссылка скопирована',
   },
   en: {
     appTitle: 'My Files',
@@ -355,5 +367,8 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     savedAction: 'Saved',
     openFileAction: 'Open / Download',
     emptyFavoritesHint: 'Open any file to mark it here.',
+    shareApp: 'Share app',
+    shareAppText: 'Check out the My Files app:',
+    linkCopied: 'Link copied to share',
   },
 };

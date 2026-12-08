@@ -1,8 +1,29 @@
 import { BrowserSectionId, FileEntry, FileKind, LanguageOption } from '../data/filesData';
 
-interface RelativeFile {
-  file: File;
-  relativePath: string;
+interface CapacitorFileInfo {
+  name: string;
+  type: 'file' | 'directory';
+  size?: number;
+  mtime?: number;
+  ctime?: number;
+  uri?: string;
+}
+
+interface CapacitorFilesystemPlugin {
+  checkPermissions?: () => Promise<{ publicStorage?: string }>;
+  requestPermissions?: () => Promise<{ publicStorage?: string }>;
+  readdir: (options: {
+    path: string;
+    directory?: string;
+  }) => Promise<{ files: CapacitorFileInfo[] }>;
+}
+
+interface CapacitorGlobal {
+  isNativePlatform?: () => boolean;
+  convertFileSrc?: (filePath: string) => string;
+  Plugins?: {
+    Filesystem?: CapacitorFilesystemPlugin;
+  };
 }
 
 const APK_EXTS = new Set(['apk', 'apkm', 'xapk', 'aab']);
@@ -33,15 +54,15 @@ export function getExtension(filename: string): string {
   return filename.slice(dotIdx + 1).toLowerCase();
 }
 
-export function detectFileKind(file: File): FileKind {
-  const ext = getExtension(file.name);
+export function detectFileKindByName(filename: string, mimeType = ''): FileKind {
+  const ext = getExtension(filename);
   if (APK_EXTS.has(ext)) return 'apk';
   if (PDF_EXTS.has(ext)) return 'pdf';
-  if (IMAGE_EXTS.has(ext) || file.type.startsWith('image/')) return 'image';
-  if (VIDEO_EXTS.has(ext) || file.type.startsWith('video/')) return 'video';
-  if (AUDIO_EXTS.has(ext) || file.type.startsWith('audio/')) return 'audio';
+  if (IMAGE_EXTS.has(ext) || mimeType.startsWith('image/')) return 'image';
+  if (VIDEO_EXTS.has(ext) || mimeType.startsWith('video/')) return 'video';
+  if (AUDIO_EXTS.has(ext) || mimeType.startsWith('audio/')) return 'audio';
   if (ARCHIVE_EXTS.has(ext)) return 'archive';
-  if (DOC_EXTS.has(ext) || file.type.startsWith('text/')) return 'doc';
+  if (DOC_EXTS.has(ext) || mimeType.startsWith('text/')) return 'doc';
   return 'doc';
 }
 
@@ -54,7 +75,8 @@ export function formatBytes(bytes: number): string {
     value /= 1024;
     unitIdx += 1;
   }
-  const formatted = unitIdx === 0 ? String(Math.round(value)) : value >= 10 ? value.toFixed(1) : value.toFixed(2);
+  const formatted =
+    unitIdx === 0 ? String(Math.round(value)) : value >= 10 ? value.toFixed(1) : value.toFixed(2);
   return `${formatted.replace(/\.0+$/, '')} ${units[unitIdx]}`;
 }
 
@@ -139,234 +161,213 @@ export function detectCategoriesForEntry(entry: FileEntry): BrowserSectionId[] {
   return Array.from(matches);
 }
 
-export function buildEntriesFromRelativeFiles(
-  relativeFiles: RelativeFile[],
+export function getPreviewUrl(entry: FileEntry): { url: string; isObjectUrl: boolean } | null {
+  if (entry.file) {
+    return { url: URL.createObjectURL(entry.file), isObjectUrl: true };
+  }
+  if (entry.uri) {
+    const cap = (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
+    const converted = cap?.convertFileSrc ? cap.convertFileSrc(entry.uri) : entry.uri;
+    return { url: converted, isObjectUrl: false };
+  }
+  return null;
+}
+
+const SKIP_DIRS = new Set(['android', '.thumbnails', '.trash', '.trashed']);
+
+async function scanCapacitorDirectory(
+  fs: CapacitorFilesystemPlugin,
+  directory: string,
+  relPath: string,
   language: LanguageOption,
-  sourceSection: BrowserSectionId
-): { flatFiles: FileEntry[]; folderTree: FileEntry[] } {
-  const flatFiles: FileEntry[] = [];
-  const rootNodes: FileEntry[] = [];
-  const folderMap = new Map<string, FileEntry>();
+  sourceSection: 'phone' | 'sd',
+  flatFiles: FileEntry[],
+  depth = 0
+): Promise<FileEntry[]> {
+  if (depth > 5) return [];
 
-  const getOrCreateFolder = (folderPath: string, name: string, parentPath: string | null): FileEntry => {
-    const existing = folderMap.get(folderPath);
-    if (existing) return existing;
+  let entries: CapacitorFileInfo[] = [];
+  try {
+    const res = await fs.readdir({ path: relPath, directory });
+    entries = res.files ?? [];
+  } catch {
+    return [];
+  }
 
-    const folderEntry: FileEntry = {
-      id: `folder::${sourceSection}::${folderPath}`,
-      name,
-      kind: 'folder',
-      size: '',
-      modified: '',
-      path: folderPath,
-      taggedSections: [sourceSection],
-      children: [],
-    };
-    folderMap.set(folderPath, folderEntry);
+  const nodes: FileEntry[] = [];
 
-    if (parentPath) {
-      const parentParts = parentPath.split('/');
-      const parentName = parentParts[parentParts.length - 1];
-      const grandParent = parentParts.length > 1 ? parentParts.slice(0, -1).join('/') : null;
-      const parentFolder = getOrCreateFolder(parentPath, parentName, grandParent);
-      parentFolder.children = parentFolder.children ?? [];
-      parentFolder.children.push(folderEntry);
+  for (const item of entries) {
+    if (!item.name || item.name.startsWith('.')) continue;
+    const childRelPath = relPath ? `${relPath}/${item.name}` : item.name;
+
+    if (item.type === 'directory') {
+      if (depth === 0 && SKIP_DIRS.has(item.name.toLowerCase())) continue;
+
+      const children = await scanCapacitorDirectory(
+        fs,
+        directory,
+        childRelPath,
+        language,
+        sourceSection,
+        flatFiles,
+        depth + 1
+      );
+
+      nodes.push({
+        id: `folder::${sourceSection}::${childRelPath}`,
+        name: item.name,
+        kind: 'folder',
+        size: `${children.length}`,
+        modified: children[0]?.modified ?? '',
+        path: childRelPath,
+        uri: item.uri,
+        taggedSections: [sourceSection],
+        children,
+      });
     } else {
-      rootNodes.push(folderEntry);
-    }
-
-    return folderEntry;
-  };
-
-  for (const { file, relativePath } of relativeFiles) {
-    const normalizedPath = relativePath.replace(/\\/g, '/').replace(/^\/+/, '') || file.name;
-    const parts = normalizedPath.split('/').filter(Boolean);
-    const kind = detectFileKind(file);
-    const modified = formatDate(file.lastModified || Date.now(), language);
-    const taggedSections: BrowserSectionId[] = [sourceSection];
-
-    const fileEntry: FileEntry = {
-      id: `${normalizedPath}::${file.size}::${file.lastModified}`,
-      name: file.name,
-      kind,
-      size: formatBytes(file.size),
-      sizeBytes: file.size,
-      modified,
-      lastModifiedMs: file.lastModified || Date.now(),
-      path: normalizedPath,
-      file,
-      taggedSections,
-    };
-
-    flatFiles.push(fileEntry);
-
-    if (parts.length > 1) {
-      const dirParts = parts.slice(0, -1);
-      const dirPath = dirParts.join('/');
-      const dirName = dirParts[dirParts.length - 1];
-      const parentDirPath = dirParts.length > 1 ? dirParts.slice(0, -1).join('/') : null;
-      const folder = getOrCreateFolder(dirPath, dirName, parentDirPath);
-      folder.children = folder.children ?? [];
-      folder.children.push(fileEntry);
-    } else {
-      rootNodes.push(fileEntry);
+      const mtime = item.mtime ?? item.ctime ?? Date.now();
+      const sizeBytes = item.size ?? 0;
+      const entry: FileEntry = {
+        id: `${sourceSection}::${childRelPath}::${sizeBytes}::${mtime}`,
+        name: item.name,
+        kind: detectFileKindByName(item.name),
+        size: formatBytes(sizeBytes),
+        sizeBytes,
+        modified: formatDate(mtime, language),
+        lastModifiedMs: mtime,
+        path: childRelPath,
+        uri: item.uri,
+        taggedSections: [sourceSection],
+      };
+      flatFiles.push(entry);
+      nodes.push(entry);
     }
   }
 
-  const updateFolderMetadata = (nodes: FileEntry[]): FileEntry[] => {
-    return nodes
-      .map((node) => {
-        if (node.kind !== 'folder') return node;
-        const children = updateFolderMetadata(node.children ?? []);
-        return {
-          ...node,
-          children,
-          size: `${children.length}`,
-          modified: children[0]?.modified ?? '',
-        };
-      })
-      .sort((a, b) => {
-        if (a.kind === 'folder' && b.kind !== 'folder') return -1;
-        if (a.kind !== 'folder' && b.kind === 'folder') return 1;
-        return a.name.localeCompare(b.name);
-      });
-  };
-
-  return {
-    flatFiles,
-    folderTree: updateFolderMetadata(rootNodes),
-  };
-}
-
-interface DirectoryHandleLike {
-  name: string;
-  entries(): AsyncIterable<[string, FileSystemHandleLike]>;
-}
-
-interface FileSystemHandleLike {
-  kind: 'file' | 'directory';
-  name: string;
-  getFile?: () => Promise<File>;
-}
-
-async function collectFromDirectoryHandle(
-  handle: DirectoryHandleLike,
-  prefix = ''
-): Promise<RelativeFile[]> {
-  const results: RelativeFile[] = [];
-  const currentPrefix = prefix ? `${prefix}/${handle.name}` : handle.name;
-
-  for await (const [, child] of handle.entries()) {
-    if (child.kind === 'file' && child.getFile) {
-      const file = await child.getFile();
-      results.push({
-        file,
-        relativePath: `${currentPrefix}/${file.name}`,
-      });
-    } else if (child.kind === 'directory') {
-      const nested = await collectFromDirectoryHandle(
-        child as unknown as DirectoryHandleLike,
-        currentPrefix
-      );
-      results.push(...nested);
-    }
-  }
-
-  return results;
-}
-
-function openFileInput(directoryMode: boolean): Promise<RelativeFile[] | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.multiple = true;
-    if (directoryMode) {
-      input.setAttribute('webkitdirectory', '');
-      input.setAttribute('directory', '');
-    }
-    input.style.position = 'fixed';
-    input.style.left = '-9999px';
-    input.style.opacity = '0';
-
-    let settled = false;
-    const cleanup = () => {
-      window.removeEventListener('focus', handleFocusBack);
-      input.remove();
-    };
-
-    const finish = (files: RelativeFile[] | null) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      resolve(files);
-    };
-
-    const handleFocusBack = () => {
-      window.setTimeout(() => {
-        if (!settled) {
-          finish(null);
-        }
-      }, 400);
-    };
-
-    input.addEventListener('change', () => {
-      const list = Array.from(input.files ?? []);
-      if (list.length === 0) {
-        finish(null);
-        return;
-      }
-      finish(
-        list.map((file) => ({
-          file,
-          relativePath: file.webkitRelativePath || file.name,
-        }))
-      );
-    });
-
-    input.addEventListener('cancel', () => finish(null));
-    window.addEventListener('focus', handleFocusBack, { once: true });
-
-    document.body.appendChild(input);
-    input.click();
+  return nodes.sort((a, b) => {
+    if (a.kind === 'folder' && b.kind !== 'folder') return -1;
+    if (a.kind !== 'folder' && b.kind === 'folder') return 1;
+    return a.name.localeCompare(b.name);
   });
 }
 
-export async function pickDeviceFiles(
-  mode: 'folder' | 'files',
-  language: LanguageOption,
-  sourceSection: BrowserSectionId
-): Promise<{ flatFiles: FileEntry[]; folderTree: FileEntry[] } | null> {
-  if (mode === 'folder') {
-    const canUseDirPicker =
-      window.self === window.top &&
-      typeof (window as unknown as { showDirectoryPicker?: () => Promise<DirectoryHandleLike> })
-        .showDirectoryPicker === 'function';
+interface OpfsDirHandle {
+  name: string;
+  values(): AsyncIterable<OpfsHandle>;
+}
 
-    if (canUseDirPicker) {
-      try {
-        const picker = (
-          window as unknown as { showDirectoryPicker: () => Promise<DirectoryHandleLike> }
-        ).showDirectoryPicker;
-        const dirHandle = await picker();
-        const collected = await collectFromDirectoryHandle(dirHandle);
-        if (collected.length === 0) {
-          return { flatFiles: [], folderTree: [] };
-        }
-        return buildEntriesFromRelativeFiles(collected, language, sourceSection);
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          return null;
-        }
-        // Fallback to input[webkitdirectory]
+interface OpfsHandle {
+  kind: 'file' | 'directory';
+  name: string;
+  getFile?: () => Promise<File>;
+  values?: () => AsyncIterable<OpfsHandle>;
+}
+
+async function scanOpfsDirectory(
+  dirHandle: OpfsDirHandle,
+  relPath: string,
+  language: LanguageOption,
+  flatFiles: FileEntry[],
+  depth = 0
+): Promise<FileEntry[]> {
+  if (depth > 5) return [];
+  const nodes: FileEntry[] = [];
+
+  try {
+    for await (const child of dirHandle.values()) {
+      const childRelPath = relPath ? `${relPath}/${child.name}` : child.name;
+      if (child.kind === 'directory' && child.values) {
+        const children = await scanOpfsDirectory(
+          child as unknown as OpfsDirHandle,
+          childRelPath,
+          language,
+          flatFiles,
+          depth + 1
+        );
+        nodes.push({
+          id: `folder::phone::${childRelPath}`,
+          name: child.name,
+          kind: 'folder',
+          size: `${children.length}`,
+          modified: children[0]?.modified ?? '',
+          path: childRelPath,
+          taggedSections: ['phone'],
+          children,
+        });
+      } else if (child.kind === 'file' && child.getFile) {
+        const file = await child.getFile();
+        const mtime = file.lastModified || Date.now();
+        const entry: FileEntry = {
+          id: `opfs::${childRelPath}::${file.size}::${mtime}`,
+          name: file.name,
+          kind: detectFileKindByName(file.name, file.type),
+          size: formatBytes(file.size),
+          sizeBytes: file.size,
+          modified: formatDate(mtime, language),
+          lastModifiedMs: mtime,
+          path: childRelPath,
+          file,
+          taggedSections: ['phone'],
+        };
+        flatFiles.push(entry);
+        nodes.push(entry);
       }
     }
-
-    const inputFiles = await openFileInput(true);
-    if (!inputFiles) return null;
-    return buildEntriesFromRelativeFiles(inputFiles, language, sourceSection);
+  } catch {
+    return [];
   }
 
-  const inputFiles = await openFileInput(false);
-  if (!inputFiles) return null;
-  return buildEntriesFromRelativeFiles(inputFiles, language, sourceSection);
+  return nodes.sort((a, b) => {
+    if (a.kind === 'folder' && b.kind !== 'folder') return -1;
+    if (a.kind !== 'folder' && b.kind === 'folder') return 1;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+export async function scanDeviceStorageAutomatically(language: LanguageOption): Promise<{
+  flatFiles: FileEntry[];
+  phoneTree: FileEntry[];
+  sdTree: FileEntry[];
+}> {
+  const flatFiles: FileEntry[] = [];
+  let phoneTree: FileEntry[] = [];
+  const sdTree: FileEntry[] = [];
+
+  const cap = (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
+  const fs = cap?.Plugins?.Filesystem;
+
+  if (fs && typeof fs.readdir === 'function') {
+    try {
+      if (fs.checkPermissions && fs.requestPermissions) {
+        const perms = await fs.checkPermissions();
+        if (perms?.publicStorage !== 'granted') {
+          await fs.requestPermissions();
+        }
+      }
+    } catch {
+      // Continue and attempt directory read
+    }
+
+    phoneTree = await scanCapacitorDirectory(
+      fs,
+      'EXTERNAL_STORAGE',
+      '',
+      language,
+      'phone',
+      flatFiles
+    );
+
+    return { flatFiles, phoneTree, sdTree };
+  }
+
+  if (navigator.storage && typeof navigator.storage.getDirectory === 'function') {
+    try {
+      const root = (await navigator.storage.getDirectory()) as unknown as OpfsDirHandle;
+      phoneTree = await scanOpfsDirectory(root, '', language, flatFiles);
+    } catch {
+      // OPFS not accessible in this context
+    }
+  }
+
+  return { flatFiles, phoneTree, sdTree };
 }

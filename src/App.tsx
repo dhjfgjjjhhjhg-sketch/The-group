@@ -20,7 +20,7 @@ import { LANGUAGE_OPTIONS, TRANSLATIONS } from './i18n/translations';
 import {
   detectCategoriesForEntry,
   getFileUniqueKey,
-  pickDeviceFiles,
+  scanDeviceStorageAutomatically,
 } from './utils/fileScanner';
 
 const DEFAULT_CATEGORY_ORDER: CategoryId[] = HOME_CATEGORIES.map((c) => c.id);
@@ -107,55 +107,6 @@ function readStoredCategoryOrder(): CategoryId[] {
   return DEFAULT_CATEGORY_ORDER;
 }
 
-function mergeFileEntries(existing: FileEntry[], incoming: FileEntry[]): FileEntry[] {
-  const byKey = new Map<string, FileEntry>();
-  for (const item of existing) {
-    byKey.set(getFileUniqueKey(item), item);
-  }
-  for (const item of incoming) {
-    const key = getFileUniqueKey(item);
-    const prev = byKey.get(key);
-    if (prev) {
-      const mergedSections = Array.from(
-        new Set([...(prev.taggedSections ?? []), ...(item.taggedSections ?? [])])
-      );
-      byKey.set(key, { ...item, taggedSections: mergedSections });
-    } else {
-      byKey.set(key, item);
-    }
-  }
-  return Array.from(byKey.values());
-}
-
-function mergeFolderTrees(existing: FileEntry[], incoming: FileEntry[]): FileEntry[] {
-  const result = new Map<string, FileEntry>();
-
-  for (const node of existing) {
-    result.set(`${node.kind}::${node.name}`, node);
-  }
-
-  for (const node of incoming) {
-    const key = `${node.kind}::${node.name}`;
-    const prev = result.get(key);
-    if (prev && prev.kind === 'folder' && node.kind === 'folder') {
-      const mergedChildren = mergeFolderTrees(prev.children ?? [], node.children ?? []);
-      result.set(key, {
-        ...node,
-        children: mergedChildren,
-        size: `${mergedChildren.length}`,
-      });
-    } else {
-      result.set(key, node);
-    }
-  }
-
-  return Array.from(result.values()).sort((a, b) => {
-    if (a.kind === 'folder' && b.kind !== 'folder') return -1;
-    if (a.kind !== 'folder' && b.kind === 'folder') return 1;
-    return a.name.localeCompare(b.name);
-  });
-}
-
 function triggerButtonPressFeedback(
   button: HTMLButtonElement,
   clientX?: number,
@@ -232,6 +183,27 @@ export default function App() {
       window.clearTimeout(hideTimer);
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setIsScanning(true);
+    scanDeviceStorageAutomatically(language)
+      .then((result) => {
+        if (cancelled) return;
+        setScannedFiles(result.flatFiles);
+        setPhoneTree(result.phoneTree);
+        setSdTree(result.sdTree);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsScanning(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [language]);
 
   const t = TRANSLATIONS[language];
   const langConfig = LANGUAGE_OPTIONS.find((item) => item.id === language) ?? LANGUAGE_OPTIONS[0];
@@ -380,28 +352,6 @@ export default function App() {
     setHiddenCategoryIds((prev) => prev.filter((item) => item !== id));
   };
 
-  const handlePickDeviceFiles = async (mode: 'folder' | 'files') => {
-    if (activeSection === 'home' || activeSection === 'settings') return;
-    const targetSection: BrowserSectionId = activeSection;
-
-    setIsScanning(true);
-    try {
-      const result = await pickDeviceFiles(mode, language, targetSection);
-      if (!result) return;
-
-      setScannedFiles((prev) => mergeFileEntries(prev, result.flatFiles));
-      if (targetSection === 'sd') {
-        setSdTree((prev) => mergeFolderTrees(prev, result.folderTree));
-      } else if (targetSection === 'phone') {
-        setPhoneTree((prev) => mergeFolderTrees(prev, result.folderTree));
-      } else if (phoneTree.length === 0) {
-        setPhoneTree((prev) => mergeFolderTrees(prev, result.folderTree));
-      }
-    } finally {
-      setIsScanning(false);
-    }
-  };
-
   const handleToggleLike = (entry: FileEntry) => {
     const key = getFileUniqueKey(entry);
     setLikedFileKeys((prev) =>
@@ -536,8 +486,6 @@ export default function App() {
             isSelectedLiked={isSelectedLiked}
             isSelectedSaved={isSelectedSaved}
             onChangeLayout={setLayoutMode}
-            onPickDeviceFolder={() => handlePickDeviceFiles('folder')}
-            onPickDeviceFiles={() => handlePickDeviceFiles('files')}
             onToggleLike={handleToggleLike}
             onToggleSave={handleToggleSave}
             onOpenFolder={(folder) => {

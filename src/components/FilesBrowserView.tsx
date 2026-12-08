@@ -4,11 +4,9 @@ import {
   Clock,
   Download,
   FileArchive,
-  FilePlus2,
   FileText,
   Film,
   Folder,
-  FolderPlus,
   Heart,
   Image as ImageIcon,
   LayoutGrid,
@@ -21,6 +19,7 @@ import {
 } from 'lucide-react';
 import { BrowserSectionId, FileEntry, FileKind, LayoutMode } from '../data/filesData';
 import { Translations } from '../i18n/translations';
+import { getPreviewUrl } from '../utils/fileScanner';
 import { ApkIcon } from './ApkIcon';
 import { SdCardIcon } from './SdCardIcon';
 
@@ -36,8 +35,6 @@ interface FilesBrowserViewProps {
   isSelectedLiked: boolean;
   isSelectedSaved: boolean;
   onChangeLayout: (mode: LayoutMode) => void;
-  onPickDeviceFolder: () => void;
-  onPickDeviceFiles: () => void;
   onToggleLike: (file: FileEntry) => void;
   onToggleSave: (file: FileEntry) => void;
   onOpenFolder: (folder: FileEntry) => void;
@@ -76,7 +73,7 @@ function EmptySectionIcon({
     case 'recent':
       return <Clock className="w-12 h-12 text-violet-600/80" strokeWidth={1.75} aria-hidden="true" />;
     case 'phone':
-      return <Smartphone className="w-12 h-12 text-slate-500" strokeWidth={1.75} aria-hidden="true" />;
+      return <Smartphone className="w-12 h-12 text-blue-600/80" strokeWidth={1.75} aria-hidden="true" />;
     case 'sd':
       return <SdCardIcon className="w-12 h-12 text-teal-600/80" />;
     default:
@@ -146,8 +143,6 @@ export function FilesBrowserView({
   isSelectedLiked,
   isSelectedSaved,
   onChangeLayout,
-  onPickDeviceFolder,
-  onPickDeviceFiles,
   onToggleLike,
   onToggleSave,
   onOpenFolder,
@@ -157,16 +152,22 @@ export function FilesBrowserView({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!selectedFile?.file) {
+    if (!selectedFile) {
       setPreviewUrl(null);
       return;
     }
 
-    const objectUrl = URL.createObjectURL(selectedFile.file);
-    setPreviewUrl(objectUrl);
+    const preview = getPreviewUrl(selectedFile);
+    if (!preview) {
+      setPreviewUrl(null);
+      return;
+    }
 
+    setPreviewUrl(preview.url);
     return () => {
-      URL.revokeObjectURL(objectUrl);
+      if (preview.isObjectUrl) {
+        URL.revokeObjectURL(preview.url);
+      }
     };
   }, [selectedFile]);
 
@@ -177,8 +178,6 @@ export function FilesBrowserView({
       onSelectFile(entry);
     }
   };
-
-  const canScanDirectly = !isSubfolder && activeSection !== 'liked' && activeSection !== 'saved';
 
   return (
     <section aria-label={sectionTitle} className="pt-[72px] sm:pt-[84px] pb-6 sm:pb-8">
@@ -193,19 +192,6 @@ export function FilesBrowserView({
             aria-label={t.layoutGroupAria}
             className="flex items-center gap-1 shrink-0"
           >
-            {canScanDirectly && (
-              <button
-                type="button"
-                onClick={onPickDeviceFolder}
-                disabled={isScanning}
-                aria-label={t.addFromDevice}
-                title={t.addFromDevice}
-                className="icon-btn w-10 h-10 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50"
-              >
-                <FolderPlus className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
-              </button>
-            )}
-
             <button
               type="button"
               onClick={() => onChangeLayout('grid')}
@@ -243,34 +229,6 @@ export function FilesBrowserView({
           <p className="text-base font-medium text-slate-700 dark:text-slate-300 mt-3.5">
             {t.emptyFolder}
           </p>
-
-          {activeSection === 'liked' || activeSection === 'saved' ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 max-w-xs">
-              {t.emptyFavoritesHint}
-            </p>
-          ) : canScanDirectly ? (
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={onPickDeviceFolder}
-                disabled={isScanning}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <FolderPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{t.pickFolder}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onPickDeviceFiles}
-                disabled={isScanning}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <FilePlus2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{t.pickFiles}</span>
-              </button>
-            </div>
-          ) : null}
         </div>
       ) : layoutMode === 'grid' ? (
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">

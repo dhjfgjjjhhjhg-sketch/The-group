@@ -1,0 +1,8 @@
+{
+  "appId": "com.myfiles.app",
+  "appName": "הקבצים שלי",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": true
+  }
+}

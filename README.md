@@ -23,7 +23,7 @@
 - **זיהוי ומיון אמיתי של קבצים ותיקיות מהמכשיר**:
   - **אפליקציות**: מזהה קבצי התקנה (`.apk`, `.xapk`, `.apkm`, `.aab`) ותיקיות אפליקציות.
   - **הורדות**: מציג קבצים מתיקיית ההורדות (`Download` / `Downloads` / `הורדות`).
-  - **שליחה בבלוטוס**: מזהה קבצים שהתקבלו או נשמרו בתיקיית `Bluetooth` / `בלוטוס`.
+  - **שיתוף בלוטוס**: מזהה קבצים שהתקבלו או נשמרו בתיקיית `Bluetooth` / `בלוטוס`.
   - **הקלטות**: מזהה קובצי שמע והקלטות (`.mp3`, `.m4a`, `.wav`, `.ogg`, `.aac`, `.amr`, `.opus`) או תיקיות הקלטות.
   - **גלריה**: מציג תמונות וסרטונים אמיתיים מהמכשיר עם תצוגה מקדימה בתוך האפליקציה.
   - **מסמכים**: מזהה מסמכי PDF, Word, Excel, PowerPoint, טקסט וקבצי CSV.
@@ -50,8 +50,17 @@ npm run dev
 npm run build
 ```
 
+## בניית APK אוטומטית בגיטהאב (Android)
+
+הפרויקט כולל הגדרות Capacitor (`capacitor.config.json`) ותהליך בנייה אוטומטי בגיטהאב (`.github/workflows/build-apk.yml`):
+
+1. העלו את קבצי הפרויקט למאגר שלכם ב־GitHub.
+2. היכנסו ללשונית **Actions** בגיטהאב והריצו את ה־Workflow **`Build Android APK`** (או דחפו שינוי ל־`main` / `master`).
+3. בסיום הבנייה תוכלו להוריד את קובץ ההתקנה `app-debug.apk` מתוך **Artifacts -> my-files-apk**.
+
 ## סמל האפליקציה
 
 - סמל וקטורי (תואם לתיקייה הכחולה במסך הפתיחה): `public/app-icon.svg`
 - סמל תמונה: `public/app-icon.jpg`
-- מוגדר כ־Favicon, Apple Touch Icon ובקובץ `public/manifest.webmanifest`.
+- מוגדר כ־Favicon, Apple Touch Icon, ב־`public/manifest.webmanifest` וכסמל ה־APK.
+
