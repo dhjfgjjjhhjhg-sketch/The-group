@@ -1,0 +1,6 @@
+{
+  "name": "הקבצים שלי",
+  "description": "מנהל קבצים נקי ונוח לצפייה באחסון הטלפון, כרטיס חיצוני, אפליקציות, הורדות ושליחה בבלוטוס.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
