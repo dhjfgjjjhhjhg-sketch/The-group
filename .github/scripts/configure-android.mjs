@@ -20,7 +20,7 @@ if (!xml.includes('READ_EXTERNAL_STORAGE')) {
 
 if (!xml.includes('requestLegacyExternalStorage')) {
   xml = xml.replace(
-    '<application',
+    /<application\b/,
     '<application\n        android:requestLegacyExternalStorage="true"'
   );
 }
