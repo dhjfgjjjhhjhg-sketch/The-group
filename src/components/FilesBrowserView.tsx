@@ -197,7 +197,7 @@ export function FilesBrowserView({
               onClick={() => onChangeLayout('grid')}
               aria-pressed={layoutMode === 'grid'}
               aria-label={t.gridView}
-              className={`icon-btn w-10 h-10 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 ${
+              className={`icon-btn w-10 h-10 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer focus:outline-none ${
                 layoutMode === 'grid'
                   ? 'text-blue-600 dark:text-blue-400'
                   : 'text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
@@ -211,7 +211,7 @@ export function FilesBrowserView({
               onClick={() => onChangeLayout('list')}
               aria-pressed={layoutMode === 'list'}
               aria-label={t.listView}
-              className={`icon-btn w-10 h-10 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 ${
+              className={`icon-btn w-10 h-10 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer focus:outline-none ${
                 layoutMode === 'list'
                   ? 'text-blue-600 dark:text-blue-400'
                   : 'text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
@@ -233,40 +233,41 @@ export function FilesBrowserView({
       ) : layoutMode === 'grid' ? (
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
           {items.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              onClick={() => handleItemClick(entry)}
-              className="group aspect-square w-full p-3 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg text-left dir-rtl:text-right flex flex-col justify-between gap-2 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md hover:shadow-slate-900/5 active:scale-[0.99] transition-all duration-150 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
-            >
-              <div
-                className={`w-10 h-10 rounded-lg ${getKindBg(entry.kind)} flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105`}
+            <div key={entry.id} className="relative w-full pb-[100%]">
+              <button
+                type="button"
+                onClick={() => handleItemClick(entry)}
+                className="group absolute inset-0 w-full h-full p-3 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg text-left dir-rtl:text-right flex flex-col justify-between gap-2 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md hover:shadow-slate-900/5 active:scale-[0.99] transition-all duration-150 cursor-pointer focus:outline-none"
               >
-                <FileTypeIcon kind={entry.kind} className="w-5 h-5" />
-              </div>
-
-              <div className="min-w-0 w-full">
                 <div
-                  className="text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 truncate"
-                  title={entry.name}
+                  className={`w-10 h-10 rounded-lg ${getKindBg(entry.kind)} flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105`}
                 >
-                  {entry.name}
+                  <FileTypeIcon kind={entry.kind} className="w-5 h-5" />
                 </div>
-                <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 flex items-center gap-1 truncate">
-                  <span>
-                    {entry.kind === 'folder'
-                      ? t.formatItemsCount(entry.children?.length ?? 0)
-                      : entry.size}
-                  </span>
-                  {entry.modified && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="truncate">{entry.modified}</span>
-                    </>
-                  )}
+
+                <div className="min-w-0 w-full">
+                  <div
+                    className="text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 truncate"
+                    title={entry.name}
+                  >
+                    {entry.name}
+                  </div>
+                  <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 flex items-center gap-1 truncate">
+                    <span>
+                      {entry.kind === 'folder'
+                        ? t.formatItemsCount(entry.children?.length ?? 0)
+                        : entry.size}
+                    </span>
+                    {entry.modified && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="truncate">{entry.modified}</span>
+                      </>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </button>
+              </button>
+            </div>
           ))}
         </div>
       ) : (
@@ -276,7 +277,7 @@ export function FilesBrowserView({
               key={entry.id}
               type="button"
               onClick={() => handleItemClick(entry)}
-              className="w-full min-h-[64px] px-4 py-3 flex items-center justify-between gap-3 text-left dir-rtl:text-right hover:bg-slate-50 dark:hover:bg-slate-800/70 active:bg-slate-100/80 dark:active:bg-slate-800 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+              className="w-full min-h-[64px] px-4 py-3 flex items-center justify-between gap-3 text-left dir-rtl:text-right hover:bg-slate-50 dark:hover:bg-slate-800/70 active:bg-slate-100/80 dark:active:bg-slate-800 transition-colors cursor-pointer focus:outline-none"
             >
               <div className="flex items-center gap-3.5 min-w-0 w-full">
                 <div
@@ -342,7 +343,7 @@ export function FilesBrowserView({
                 type="button"
                 onClick={onCloseFileModal}
                 aria-label={t.closeFileDetails}
-                className="min-w-[44px] min-h-[44px] -mr-2 dir-rtl:mr-0 dir-rtl:-ml-2 -mt-2 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+                className="min-w-[44px] min-h-[44px] -mr-2 dir-rtl:mr-0 dir-rtl:-ml-2 -mt-2 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer focus:outline-none"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -432,7 +433,7 @@ export function FilesBrowserView({
                 <a
                   href={previewUrl}
                   download={selectedFile.name}
-                  className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium text-center transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 flex items-center justify-center"
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium text-center transition-colors focus:outline-none flex items-center justify-center"
                 >
                   {t.openFileAction}
                 </a>
@@ -440,7 +441,7 @@ export function FilesBrowserView({
               <button
                 type="button"
                 onClick={onCloseFileModal}
-                className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-medium hover:bg-slate-800 dark:hover:bg-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600"
+                className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-medium hover:bg-slate-800 dark:hover:bg-white transition-colors cursor-pointer focus:outline-none"
               >
                 {t.close}
               </button>

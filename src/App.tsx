@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FilesBrowserView } from './components/FilesBrowserView';
 import { HomeView } from './components/HomeView';
 import { SettingsView } from './components/SettingsView';
@@ -186,34 +186,69 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    setIsScanning(true);
-    scanDeviceStorageAutomatically(language)
-      .then((result) => {
-        if (cancelled) return;
-        setScannedFiles(result.flatFiles);
-        setPhoneTree(result.phoneTree);
-        setSdTree(result.sdTree);
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        const msg =
-          error instanceof Error
-            ? `${error.name}: ${error.message}\n${error.stack ?? ''}`
-            : String(error);
-        setRuntimeError(msg);
-      })
-      .finally(() => {
-        if (!cancelled) {
+  const scanInFlightRef = useRef(false);
+  const lastScanTimestampRef = useRef(0);
+
+  const runStorageScan = useCallback(
+    (force = false) => {
+      if (scanInFlightRef.current) return;
+      const now = Date.now();
+      if (!force && now - lastScanTimestampRef.current < 1200) return;
+
+      scanInFlightRef.current = true;
+      lastScanTimestampRef.current = now;
+      setIsScanning(true);
+
+      scanDeviceStorageAutomatically(language)
+        .then((result) => {
+          setScannedFiles(result.flatFiles);
+          setPhoneTree(result.phoneTree);
+          setSdTree(result.sdTree);
+        })
+        .catch((error: unknown) => {
+          const msg =
+            error instanceof Error
+              ? `${error.name}: ${error.message}\n${error.stack ?? ''}`
+              : String(error);
+          setRuntimeError(msg);
+        })
+        .finally(() => {
+          scanInFlightRef.current = false;
           setIsScanning(false);
-        }
-      });
+        });
+    },
+    [language]
+  );
+
+  useEffect(() => {
+    runStorageScan(true);
+
+    const handlePermissionOrResume = () => {
+      runStorageScan(true);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        runStorageScan(false);
+      }
+    };
+
+    const handleFocus = () => {
+      runStorageScan(false);
+    };
+
+    window.addEventListener('storagePermissionUpdated', handlePermissionOrResume);
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    document.addEventListener('resume', handlePermissionOrResume);
 
     return () => {
-      cancelled = true;
+      window.removeEventListener('storagePermissionUpdated', handlePermissionOrResume);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      document.removeEventListener('resume', handlePermissionOrResume);
     };
-  }, [language]);
+  }, [runStorageScan]);
 
   const t = TRANSLATIONS[language];
   const langConfig = LANGUAGE_OPTIONS.find((item) => item.id === language) ?? LANGUAGE_OPTIONS[0];

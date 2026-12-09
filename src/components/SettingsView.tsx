@@ -115,7 +115,7 @@ export function SettingsView({
                 type="button"
                 onClick={() => onChangeFontSize(option.id)}
                 aria-pressed={active}
-                className={`min-h-[44px] px-3 py-2 rounded-xl border text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                className={`min-h-[44px] px-3 py-2 rounded-xl border text-sm font-medium transition-colors cursor-pointer focus:outline-none ${
                   active
                     ? 'bg-blue-600 border-blue-600 text-white'
                     : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -143,7 +143,7 @@ export function SettingsView({
             type="button"
             onClick={() => onChangeTheme('light')}
             aria-pressed={theme === 'light'}
-            className={`min-h-[48px] px-4 py-2.5 rounded-xl border flex items-center justify-center gap-2 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 ${
+            className={`min-h-[48px] px-4 py-2.5 rounded-xl border flex items-center justify-center gap-2 text-sm font-medium transition-colors cursor-pointer focus:outline-none ${
               theme === 'light'
                 ? 'bg-blue-600 border-blue-600 text-white'
                 : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -157,7 +157,7 @@ export function SettingsView({
             type="button"
             onClick={() => onChangeTheme('dark')}
             aria-pressed={theme === 'dark'}
-            className={`min-h-[48px] px-4 py-2.5 rounded-xl border flex items-center justify-center gap-2 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 ${
+            className={`min-h-[48px] px-4 py-2.5 rounded-xl border flex items-center justify-center gap-2 text-sm font-medium transition-colors cursor-pointer focus:outline-none ${
               theme === 'dark'
                 ? 'bg-blue-600 border-blue-600 text-white'
                 : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -188,7 +188,7 @@ export function SettingsView({
                 type="button"
                 onClick={() => onChangeLanguage(option.id)}
                 aria-pressed={active}
-                className={`min-h-[46px] px-3 py-2 rounded-xl border text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                className={`min-h-[46px] px-3 py-2 rounded-xl border text-sm font-medium transition-colors cursor-pointer focus:outline-none ${
                   active
                     ? 'bg-blue-600 border-blue-600 text-white'
                     : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -205,7 +205,7 @@ export function SettingsView({
         <button
           type="button"
           onClick={handleShareApp}
-          className={`w-full min-h-[48px] px-4 py-3 rounded-xl border flex items-center justify-center gap-2.5 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 ${
+          className={`w-full min-h-[48px] px-4 py-3 rounded-xl border flex items-center justify-center gap-2.5 text-sm font-semibold transition-colors cursor-pointer focus:outline-none ${
             copied
               ? 'bg-emerald-600 border-emerald-600 text-white'
               : 'bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60'

@@ -225,8 +225,10 @@ async function scanCapacitorDirectory(
         children,
       });
     } else {
-      const mtime = item.mtime ?? item.ctime ?? Date.now();
-      const sizeBytes = item.size ?? 0;
+      const rawTime = item.mtime ?? item.ctime;
+      const parsedTime = rawTime !== undefined ? Number(rawTime) : NaN;
+      const mtime = Number.isFinite(parsedTime) && parsedTime > 0 ? parsedTime : Date.now();
+      const sizeBytes = Number(item.size ?? 0) || 0;
       const entry: FileEntry = {
         id: `${sourceSection}::${childRelPath}::${sizeBytes}::${mtime}`,
         name: item.name,
@@ -324,6 +326,134 @@ async function scanOpfsDirectory(
   });
 }
 
+async function scanExternalSdMounts(
+  fs: CapacitorFilesystemPlugin,
+  language: LanguageOption,
+  flatFiles: FileEntry[]
+): Promise<FileEntry[]> {
+  try {
+    const storageRes = await fs.readdir({ path: 'file:///storage' });
+    const mounts = (storageRes.files ?? []).filter(
+      (entry) =>
+        entry.type === 'directory' &&
+        entry.name &&
+        !entry.name.startsWith('.') &&
+        entry.name !== 'emulated' &&
+        entry.name !== 'self'
+    );
+
+    if (mounts.length === 0) return [];
+
+    const allSdNodes: FileEntry[] = [];
+    for (const mount of mounts) {
+      const mountUri = mount.uri || `file:///storage/${mount.name}`;
+      const res = await fs.readdir({ path: mountUri });
+      for (const child of res.files ?? []) {
+        if (!child.name || child.name.startsWith('.')) continue;
+        const childUri = child.uri || `${mountUri}/${child.name}`;
+        const childPath = `${mount.name}/${child.name}`;
+        if (child.type === 'directory') {
+          if (SKIP_DIRS.has(child.name.toLowerCase())) continue;
+          const nested = await scanAbsoluteSdDir(fs, childUri, childPath, language, flatFiles, 1);
+          allSdNodes.push({
+            id: `folder::sd::${childPath}`,
+            name: child.name,
+            kind: 'folder',
+            size: `${nested.length}`,
+            modified: nested[0]?.modified ?? '',
+            path: childPath,
+            uri: childUri,
+            taggedSections: ['sd'],
+            children: nested,
+          });
+        } else {
+          const rawTime = child.mtime ?? child.ctime;
+          const parsedTime = rawTime !== undefined ? Number(rawTime) : NaN;
+          const mtime = Number.isFinite(parsedTime) && parsedTime > 0 ? parsedTime : Date.now();
+          const sizeBytes = Number(child.size ?? 0) || 0;
+          const entry: FileEntry = {
+            id: `sd::${childPath}::${sizeBytes}::${mtime}`,
+            name: child.name,
+            kind: detectFileKindByName(child.name),
+            size: formatBytes(sizeBytes),
+            sizeBytes,
+            modified: formatDate(mtime, language),
+            lastModifiedMs: mtime,
+            path: childPath,
+            uri: childUri,
+            taggedSections: ['sd'],
+          };
+          flatFiles.push(entry);
+          allSdNodes.push(entry);
+        }
+      }
+    }
+    return allSdNodes;
+  } catch {
+    return [];
+  }
+}
+
+async function scanAbsoluteSdDir(
+  fs: CapacitorFilesystemPlugin,
+  dirUri: string,
+  relPath: string,
+  language: LanguageOption,
+  flatFiles: FileEntry[],
+  depth: number
+): Promise<FileEntry[]> {
+  if (depth > 4) return [];
+  try {
+    const res = await fs.readdir({ path: dirUri });
+    const nodes: FileEntry[] = [];
+    for (const item of res.files ?? []) {
+      if (!item.name || item.name.startsWith('.')) continue;
+      const itemUri = item.uri || `${dirUri}/${item.name}`;
+      const childPath = `${relPath}/${item.name}`;
+      if (item.type === 'directory') {
+        const children = await scanAbsoluteSdDir(fs, itemUri, childPath, language, flatFiles, depth + 1);
+        nodes.push({
+          id: `folder::sd::${childPath}`,
+          name: item.name,
+          kind: 'folder',
+          size: `${children.length}`,
+          modified: children[0]?.modified ?? '',
+          path: childPath,
+          uri: itemUri,
+          taggedSections: ['sd'],
+          children,
+        });
+      } else {
+        const rawTime = item.mtime ?? item.ctime;
+        const parsedTime = rawTime !== undefined ? Number(rawTime) : NaN;
+        const mtime = Number.isFinite(parsedTime) && parsedTime > 0 ? parsedTime : Date.now();
+        const sizeBytes = Number(item.size ?? 0) || 0;
+        const entry: FileEntry = {
+          id: `sd::${childPath}::${sizeBytes}::${mtime}`,
+          name: item.name,
+          kind: detectFileKindByName(item.name),
+          size: formatBytes(sizeBytes),
+          sizeBytes,
+          modified: formatDate(mtime, language),
+          lastModifiedMs: mtime,
+          path: childPath,
+          uri: itemUri,
+          taggedSections: ['sd'],
+        };
+        flatFiles.push(entry);
+        nodes.push(entry);
+      }
+    }
+    return nodes.sort((a, b) => {
+      if (a.kind === 'folder' && b.kind !== 'folder') return -1;
+      if (a.kind !== 'folder' && b.kind === 'folder') return 1;
+      return a.name.localeCompare(b.name);
+    });
+  } catch {
+    return [];
+  }
+}
+
 export async function scanDeviceStorageAutomatically(language: LanguageOption): Promise<{
   flatFiles: FileEntry[];
   phoneTree: FileEntry[];
@@ -331,7 +461,7 @@ export async function scanDeviceStorageAutomatically(language: LanguageOption): 
 }> {
   const flatFiles: FileEntry[] = [];
   let phoneTree: FileEntry[] = [];
-  const sdTree: FileEntry[] = [];
+  let sdTree: FileEntry[] = [];
 
   const cap = (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
   const fs = cap?.Plugins?.Filesystem;
@@ -356,6 +486,8 @@ export async function scanDeviceStorageAutomatically(language: LanguageOption): 
       'phone',
       flatFiles
     );
+
+    sdTree = await scanExternalSdMounts(fs, language, flatFiles);
 
     return { flatFiles, phoneTree, sdTree };
   }

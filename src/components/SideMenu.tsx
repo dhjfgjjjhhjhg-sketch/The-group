@@ -317,8 +317,8 @@ export function SideMenu({
         aria-modal="true"
         aria-label={t.navMenuAria}
         style={{ touchAction: 'none' }}
-        className={`relative h-full w-[68vw] max-w-[250px] bg-white dark:bg-slate-900 border-l dir-rtl:border-l-0 dir-rtl:border-r border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          isOpen ? 'drawer-open pointer-events-auto' : `${closedClass} pointer-events-none`
+        className={`relative h-full w-[68vw] max-w-[250px] bg-white dark:bg-slate-900 border-l dir-rtl:border-l-0 dir-rtl:border-r border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isOpen ? 'drawer-open pointer-events-auto shadow-2xl' : `${closedClass} pointer-events-none shadow-none`
         }`}
       >
         <div className="h-16 px-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center">
@@ -340,7 +340,7 @@ export function SideMenu({
           <button
             type="button"
             onClick={() => handleNavigate('phone')}
-            className={`w-full p-3 rounded-2xl border text-left dir-rtl:text-right transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${
+            className={`w-full p-3 rounded-2xl border text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
               activeSection === 'phone'
                 ? 'bg-blue-50/70 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-slate-900 dark:text-slate-100'
                 : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
@@ -361,7 +361,7 @@ export function SideMenu({
           <button
             type="button"
             onClick={() => handleNavigate('sd')}
-            className={`w-full p-3 rounded-2xl border text-left dir-rtl:text-right transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${
+            className={`w-full p-3 rounded-2xl border text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
               activeSection === 'sd'
                 ? 'bg-teal-50/70 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-slate-900 dark:text-slate-100'
                 : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'

@@ -34,12 +34,18 @@ jobs:
           npm install --legacy-peer-deps @capacitor/core@^6.2.0 @capacitor/cli@^6.2.0 @capacitor/android@^6.2.0 @capacitor/filesystem@^6.0.0
           npx --no-install cap add android
 
-      - name: Configure Android permissions and blue folder app icon
+      - name: Configure Android permissions, white status bar, splash removal, and launcher icon
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq librsvg2-bin imagemagick
+
+          find android/app/src/main/res -name 'splash*' -delete
+
           node << 'EOF'
           const fs = require('node:fs');
+          const path = require('node:path');
+
+          // 1. AndroidManifest.xml: storage permissions, legacy storage, and disable Capacitor launch logo theme
           const manifestPath = 'android/app/src/main/AndroidManifest.xml';
           let xml = fs.readFileSync(manifestPath, 'utf8');
           const permissions = [
@@ -61,8 +67,240 @@ jobs:
               '<application\n        android:requestLegacyExternalStorage="true"'
             );
           }
+          xml = xml.replace(
+            /@style\/AppTheme\.NoActionBarLaunch/g,
+            '@style/AppTheme.NoActionBar'
+          );
           fs.writeFileSync(manifestPath, xml, 'utf8');
+
+          // 2. colors.xml & styles.xml & values-v23/styles.xml: solid white status bar + light background (no Capacitor splash)
+          const valuesDir = 'android/app/src/main/res/values';
+          const valuesV23Dir = 'android/app/src/main/res/values-v23';
+          fs.mkdirSync(valuesDir, { recursive: true });
+          fs.mkdirSync(valuesV23Dir, { recursive: true });
+
+          fs.writeFileSync(
+            path.join(valuesDir, 'colors.xml'),
+            `<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="colorPrimary">#FFFFFF</color>
+              <color name="colorPrimaryDark">#FFFFFF</color>
+              <color name="colorAccent">#2563EB</color>
+              <color name="status_bar_white">#FFFFFF</color>
+              <color name="app_window_bg">#F6F8FB</color>
+          </resources>
+          `,
+            'utf8'
+          );
+
+          fs.writeFileSync(
+            path.join(valuesDir, 'styles.xml'),
+            `<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+                  <item name="colorPrimary">@color/colorPrimary</item>
+                  <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+                  <item name="colorAccent">@color/colorAccent</item>
+              </style>
+
+              <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.Light.NoActionBar">
+                  <item name="windowActionBar">false</item>
+                  <item name="windowNoTitle">true</item>
+                  <item name="android:background">@null</item>
+                  <item name="android:windowBackground">@color/app_window_bg</item>
+                  <item name="android:statusBarColor">@color/status_bar_white</item>
+                  <item name="android:colorPrimaryDark">@color/status_bar_white</item>
+                  <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+                  <item name="android:windowTranslucentStatus">false</item>
+              </style>
+
+              <style name="AppTheme.NoActionBarLaunch" parent="AppTheme.NoActionBar">
+                  <item name="android:windowBackground">@color/app_window_bg</item>
+                  <item name="android:statusBarColor">@color/status_bar_white</item>
+              </style>
+          </resources>
+          `,
+            'utf8'
+          );
+
+          fs.writeFileSync(
+            path.join(valuesV23Dir, 'styles.xml'),
+            `<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.Light.NoActionBar">
+                  <item name="windowActionBar">false</item>
+                  <item name="windowNoTitle">true</item>
+                  <item name="android:background">@null</item>
+                  <item name="android:windowBackground">@color/app_window_bg</item>
+                  <item name="android:statusBarColor">@color/status_bar_white</item>
+                  <item name="android:colorPrimaryDark">@color/status_bar_white</item>
+                  <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+                  <item name="android:windowTranslucentStatus">false</item>
+                  <item name="android:windowLightStatusBar">true</item>
+              </style>
+
+              <style name="AppTheme.NoActionBarLaunch" parent="AppTheme.NoActionBar">
+                  <item name="android:windowBackground">@color/app_window_bg</item>
+                  <item name="android:statusBarColor">@color/status_bar_white</item>
+                  <item name="android:windowLightStatusBar">true</item>
+              </style>
+          </resources>
+          `,
+            'utf8'
+          );
+
+          // 3. Patch MainActivity.java for white status bar and immediate storage permission flow on startup
+          function findMainActivity(dir) {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) {
+                const found = findMainActivity(full);
+                if (found) return found;
+              } else if (entry.name === 'MainActivity.java') {
+                return full;
+              }
+            }
+            return null;
+          }
+
+          const mainActivityPath = findMainActivity('android/app/src/main/java');
+          if (!mainActivityPath) {
+            throw new Error('MainActivity.java not found');
+          }
+
+          const existingMain = fs.readFileSync(mainActivityPath, 'utf8');
+          const pkgMatch = existingMain.match(/^package\s+([^;]+);/m);
+          const pkgName = pkgMatch ? pkgMatch[1] : 'com.myfiles.app';
+
+          const mainActivityJava = `package ${pkgName};
+
+          import android.Manifest;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Environment;
+          import android.provider.Settings;
+          import android.view.View;
+          import android.view.Window;
+          import android.view.WindowManager;
+          import com.getcapacitor.BridgeActivity;
+          import java.util.ArrayList;
+          import java.util.List;
+
+          public class MainActivity extends BridgeActivity {
+              private static final int STORAGE_PERMISSION_REQUEST_CODE = 1001;
+              private boolean hasPromptedAllFilesThisSession = false;
+              private boolean hasPromptedRuntimeThisSession = false;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  applyWhiteStatusBar();
+                  requestStoragePermissionsImmediately();
+              }
+
+              @Override
+              public void onResume() {
+                  super.onResume();
+                  applyWhiteStatusBar();
+                  requestRemainingRuntimePermissions();
+                  notifyWebViewStorageUpdate();
+              }
+
+              @Override
+              public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+                  if (requestCode == STORAGE_PERMISSION_REQUEST_CODE) {
+                      notifyWebViewStorageUpdate();
+                  }
+              }
+
+              private void applyWhiteStatusBar() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                      Window window = getWindow();
+                      window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+                      window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                      window.setStatusBarColor(Color.WHITE);
+                  }
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                      View decorView = getWindow().getDecorView();
+                      int flags = decorView.getSystemUiVisibility();
+                      decorView.setSystemUiVisibility(flags | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+                  }
+              }
+
+              private void notifyWebViewStorageUpdate() {
+                  if (getBridge() != null && getBridge().getWebView() != null) {
+                      getBridge().getWebView().post(() ->
+                          getBridge().getWebView().evaluateJavascript(
+                              "window.dispatchEvent(new Event('storagePermissionUpdated'))",
+                              null
+                          )
+                      );
+                  }
+              }
+
+              private void requestStoragePermissionsImmediately() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                      if (!Environment.isExternalStorageManager() && !hasPromptedAllFilesThisSession) {
+                          hasPromptedAllFilesThisSession = true;
+                          try {
+                              Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                              intent.setData(Uri.parse("package:" + getPackageName()));
+                              startActivity(intent);
+                              return;
+                          } catch (Exception e) {
+                              try {
+                                  Intent fallback = new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+                                  startActivity(fallback);
+                                  return;
+                              } catch (Exception ignored) {
+                              }
+                          }
+                      }
+                  }
+                  requestRemainingRuntimePermissions();
+              }
+
+              private void requestRemainingRuntimePermissions() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      List<String> needed = new ArrayList<>();
+                      if (checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
+                          needed.add(Manifest.permission.READ_MEDIA_IMAGES);
+                      }
+                      if (checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
+                          needed.add(Manifest.permission.READ_MEDIA_VIDEO);
+                      }
+                      if (checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                          needed.add(Manifest.permission.READ_MEDIA_AUDIO);
+                      }
+                      if (!needed.isEmpty() && !hasPromptedRuntimeThisSession) {
+                          hasPromptedRuntimeThisSession = true;
+                          requestPermissions(needed.toArray(new String[0]), STORAGE_PERMISSION_REQUEST_CODE);
+                      }
+                  } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                      boolean needRead = checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED;
+                      boolean needWrite = checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED;
+                      if ((needRead || needWrite) && !hasPromptedRuntimeThisSession) {
+                          hasPromptedRuntimeThisSession = true;
+                          requestPermissions(
+                              new String[] {
+                                  Manifest.permission.READ_EXTERNAL_STORAGE,
+                                  Manifest.permission.WRITE_EXTERNAL_STORAGE
+                              },
+                              STORAGE_PERMISSION_REQUEST_CODE
+                          );
+                      }
+                  }
+              }
+          }
+          `;
+          fs.writeFileSync(mainActivityPath, mainActivityJava, 'utf8');
           EOF
+
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
           for pair in "mipmap-mdpi:48" "mipmap-hdpi:72" "mipmap-xhdpi:96" "mipmap-xxhdpi:144" "mipmap-xxxhdpi:192"; do
             folder="${pair%%:*}"
