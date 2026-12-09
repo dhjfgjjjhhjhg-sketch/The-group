@@ -256,12 +256,15 @@ export function HomeView({
   const draggedCategory = dragState ? CATEGORY_MAP[dragState.id] : null;
 
   return (
-    <section aria-label={t.homeSectionAria} className="py-6 sm:py-10">
+    <section
+      aria-label={t.homeSectionAria}
+      className="flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain px-1 sm:px-2 py-2 sm:py-4"
+    >
       <div
-        className={`grid grid-cols-3 max-w-[330px] sm:max-w-[390px] mx-auto ${
+        className={`grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 w-full ${
           isEditMode
-            ? 'gap-x-2.5 gap-y-5 sm:gap-x-4 sm:gap-y-6 pt-2'
-            : 'gap-2.5 sm:gap-4'
+            ? 'gap-x-1.5 gap-y-5 sm:gap-x-2.5 sm:gap-y-6 pt-2'
+            : 'gap-1.5 sm:gap-2.5'
         }`}
       >
         {visibleCategories.map((category) => {
@@ -365,10 +368,10 @@ export function HomeView({
 
       {isEditMode && (
         <>
-          <div className="my-7 border-t border-slate-300/90 dark:border-slate-700 max-w-[330px] sm:max-w-[390px] mx-auto" />
+          <div className="my-6 border-t border-slate-200 dark:border-slate-800 w-full" />
 
           {hiddenCategories.length > 0 && (
-            <div className="grid grid-cols-3 gap-x-2.5 gap-y-5 sm:gap-x-4 sm:gap-y-6 pt-2 max-w-[330px] sm:max-w-[390px] mx-auto">
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-x-1.5 gap-y-5 sm:gap-x-2.5 sm:gap-y-6 pt-2 w-full">
               {hiddenCategories.map((category) => {
                 const categoryTitle = t.sections[category.id];
                 return (

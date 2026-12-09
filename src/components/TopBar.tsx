@@ -99,8 +99,8 @@ export function TopBar({
   };
 
   return (
-    <header className="fixed top-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
-      <div className="relative max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+    <header className="fixed top-0 inset-x-0 z-30 bg-white dark:bg-slate-900">
+      <div className="relative w-full px-3 sm:px-4 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           {isHome ? (
             <button

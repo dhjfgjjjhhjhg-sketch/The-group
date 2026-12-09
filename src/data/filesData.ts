@@ -31,6 +31,8 @@ export interface FileEntry {
   uri?: string;
   taggedSections?: BrowserSectionId[];
   children?: FileEntry[];
+  isZipArchive?: boolean;
+  isInsideZip?: boolean;
 }
 
 export interface CategoryMeta {

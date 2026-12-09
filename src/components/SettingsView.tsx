@@ -95,8 +95,12 @@ export function SettingsView({
   ];
 
   return (
-    <section aria-label={t.settings} className="py-6 sm:py-8 max-w-xl mx-auto space-y-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5">
+    <section
+      aria-label={t.settings}
+      className="flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain py-5 sm:py-8 px-3 sm:px-4"
+    >
+      <div className="max-w-xl mx-auto space-y-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5">
         <div className="flex items-center gap-3 mb-4">
           <span className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
             <Type className="w-5 h-5" aria-hidden="true" />
@@ -223,6 +227,7 @@ export function SettingsView({
             </>
           )}
         </button>
+      </div>
       </div>
     </section>
   );

@@ -34,7 +34,7 @@ jobs:
           npm install --legacy-peer-deps @capacitor/core@^6.2.0 @capacitor/cli@^6.2.0 @capacitor/android@^6.2.0 @capacitor/filesystem@^6.0.0
           npx --no-install cap add android
 
-      - name: Configure Android permissions, white status bar, splash removal, and launcher icon
+      - name: Configure Android permissions, native file plugin, white status bar, splash removal, and launcher icon
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq librsvg2-bin imagemagick
@@ -45,7 +45,7 @@ jobs:
           const fs = require('node:fs');
           const path = require('node:path');
 
-          // 1. AndroidManifest.xml: storage permissions, legacy storage, and disable Capacitor launch logo theme
+          // 1. AndroidManifest.xml: storage & APK install permissions, queries for media players, FileProvider paths, and remove launch theme
           const manifestPath = 'android/app/src/main/AndroidManifest.xml';
           let xml = fs.readFileSync(manifestPath, 'utf8');
           const permissions = [
@@ -55,25 +55,72 @@ jobs:
             'android.permission.READ_MEDIA_VIDEO',
             'android.permission.READ_MEDIA_AUDIO',
             'android.permission.MANAGE_EXTERNAL_STORAGE',
+            'android.permission.REQUEST_INSTALL_PACKAGES',
           ]
+            .filter((p) => !xml.includes(p))
             .map((p) => `    <uses-permission android:name="${p}" />`)
             .join('\n');
-          if (!xml.includes('READ_EXTERNAL_STORAGE')) {
+
+          if (permissions) {
             xml = xml.replace('</manifest>', `${permissions}\n</manifest>`);
           }
+
+          if (!xml.includes('<queries>')) {
+            const queriesBlock = `    <queries>
+                  <intent>
+                      <action android:name="android.intent.action.VIEW" />
+                      <data android:mimeType="*/*" />
+                  </intent>
+                  <intent>
+                      <action android:name="android.intent.action.VIEW" />
+                      <data android:mimeType="audio/*" />
+                  </intent>
+                  <intent>
+                      <action android:name="android.intent.action.VIEW" />
+                      <data android:mimeType="video/*" />
+                  </intent>
+                  <intent>
+                      <action android:name="android.intent.action.VIEW" />
+                      <data android:mimeType="image/*" />
+                  </intent>
+                  <intent>
+                      <action android:name="android.intent.action.VIEW" />
+                      <data android:mimeType="application/pdf" />
+                  </intent>
+              </queries>`;
+            xml = xml.replace('</manifest>', `${queriesBlock}\n</manifest>`);
+          }
+
           if (!xml.includes('requestLegacyExternalStorage')) {
             xml = xml.replace(
               /<application\b/,
               '<application\n        android:requestLegacyExternalStorage="true"'
             );
           }
+
           xml = xml.replace(
             /@style\/AppTheme\.NoActionBarLaunch/g,
             '@style/AppTheme.NoActionBar'
           );
           fs.writeFileSync(manifestPath, xml, 'utf8');
 
-          // 2. colors.xml & styles.xml & values-v23/styles.xml: solid white status bar + light background (no Capacitor splash)
+          // 2. Ensure FileProvider paths cover internal storage, external storage, and mounted SD cards
+          const xmlResDir = 'android/app/src/main/res/xml';
+          fs.mkdirSync(xmlResDir, { recursive: true });
+          fs.writeFileSync(
+            path.join(xmlResDir, 'file_paths.xml'),
+            `<?xml version="1.0" encoding="utf-8"?>
+          <paths xmlns:android="http://schemas.android.com/apk/res/android">
+              <external-path name="external_files" path="." />
+              <files-path name="internal_files" path="." />
+              <cache-path name="cache_files" path="." />
+              <root-path name="root_storage" path="." />
+          </paths>
+          `,
+            'utf8'
+          );
+
+          // 3. colors.xml & styles.xml & values-v23/styles.xml: solid white status bar + light background (no Capacitor splash)
           const valuesDir = 'android/app/src/main/res/values';
           const valuesV23Dir = 'android/app/src/main/res/values-v23';
           fs.mkdirSync(valuesDir, { recursive: true });
@@ -87,7 +134,7 @@ jobs:
               <color name="colorPrimaryDark">#FFFFFF</color>
               <color name="colorAccent">#2563EB</color>
               <color name="status_bar_white">#FFFFFF</color>
-              <color name="app_window_bg">#F6F8FB</color>
+              <color name="app_window_bg">#FFFFFF</color>
           </resources>
           `,
             'utf8'
@@ -149,7 +196,7 @@ jobs:
             'utf8'
           );
 
-          // 3. Patch MainActivity.java for white status bar and immediate storage permission flow on startup
+          // 4. Write NativeFilePlugin.java + patch MainActivity.java
           function findMainActivity(dir) {
             for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
               const full = path.join(dir, entry.name);
@@ -171,6 +218,412 @@ jobs:
           const existingMain = fs.readFileSync(mainActivityPath, 'utf8');
           const pkgMatch = existingMain.match(/^package\s+([^;]+);/m);
           const pkgName = pkgMatch ? pkgMatch[1] : 'com.myfiles.app';
+          const pkgDir = path.dirname(mainActivityPath);
+
+          const nativeFilePluginJava = `package ${pkgName};
+
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.content.pm.ResolveInfo;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Environment;
+          import android.provider.Settings;
+          import android.webkit.MimeTypeMap;
+          import androidx.core.content.FileProvider;
+          import com.getcapacitor.JSArray;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.io.BufferedInputStream;
+          import java.io.BufferedOutputStream;
+          import java.io.File;
+          import java.io.FileInputStream;
+          import java.io.FileOutputStream;
+          import java.util.Enumeration;
+          import java.util.List;
+          import java.util.zip.ZipEntry;
+          import java.util.zip.ZipFile;
+          import java.util.zip.ZipInputStream;
+
+          @CapacitorPlugin(name = "NativeFileActions")
+          public class NativeFilePlugin extends Plugin {
+              private File resolveDeviceFile(String rawPath, String rawUri) {
+                  if (rawUri != null && !rawUri.isEmpty()) {
+                      if (rawUri.startsWith("file://")) {
+                          String p = Uri.parse(rawUri).getPath();
+                          if (p != null) {
+                              File f = new File(p);
+                              if (f.exists()) return f;
+                          }
+                      } else if (rawUri.startsWith("/")) {
+                          File f = new File(rawUri);
+                          if (f.exists()) return f;
+                      }
+                  }
+                  if (rawPath != null && !rawPath.isEmpty()) {
+                      if (rawPath.startsWith("file://")) {
+                          String p = Uri.parse(rawPath).getPath();
+                          if (p != null) return new File(p);
+                      }
+                      if (rawPath.startsWith("/")) {
+                          return new File(rawPath);
+                      }
+                      return new File(Environment.getExternalStorageDirectory(), rawPath);
+                  }
+                  return Environment.getExternalStorageDirectory();
+              }
+
+              private File resolveTargetDir(String destPath, String destUri) {
+                  if (destUri != null && !destUri.isEmpty()) {
+                      if (destUri.startsWith("file://")) {
+                          String p = Uri.parse(destUri).getPath();
+                          if (p != null) return new File(p);
+                      } else if (destUri.startsWith("/")) {
+                          return new File(destUri);
+                      }
+                  }
+                  if (destPath == null || destPath.isEmpty()) {
+                      return Environment.getExternalStorageDirectory();
+                  }
+                  if (destPath.startsWith("file://")) {
+                      String p = Uri.parse(destPath).getPath();
+                      if (p != null) return new File(p);
+                  }
+                  if (destPath.startsWith("/")) {
+                      return new File(destPath);
+                  }
+                  return new File(Environment.getExternalStorageDirectory(), destPath);
+              }
+
+              private Uri getContentUri(File file) {
+                  return FileProvider.getUriForFile(
+                      getContext(),
+                      getContext().getPackageName() + ".fileprovider",
+                      file
+                  );
+              }
+
+              @PluginMethod
+              public void installApk(PluginCall call) {
+                  String rawPath = call.getString("path", "");
+                  String rawUri = call.getString("uri", "");
+                  File apkFile = resolveDeviceFile(rawPath, rawUri);
+                  if (apkFile == null || !apkFile.exists()) {
+                      call.reject("APK file not found");
+                      return;
+                  }
+
+                  try {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          if (!getContext().getPackageManager().canRequestPackageInstalls()) {
+                              Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                              permIntent.setData(Uri.parse("package:" + getContext().getPackageName()));
+                              permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                              getContext().startActivity(permIntent);
+                              JSObject res = new JSObject();
+                              res.put("needsPermission", true);
+                              res.put("prompted", false);
+                              call.resolve(res);
+                              return;
+                          }
+                      }
+
+                      Uri contentUri = getContentUri(apkFile);
+                      Intent installIntent = new Intent(Intent.ACTION_VIEW);
+                      installIntent.setDataAndType(contentUri, "application/vnd.android.package-archive");
+                      installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                      if (getActivity() != null) {
+                          getActivity().startActivity(installIntent);
+                      } else {
+                          installIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          getContext().startActivity(installIntent);
+                      }
+
+                      JSObject res = new JSObject();
+                      res.put("prompted", true);
+                      res.put("needsPermission", false);
+                      call.resolve(res);
+                  } catch (Exception e) {
+                      call.reject("Failed to launch installer: " + e.getMessage());
+                  }
+              }
+
+              @PluginMethod
+              public void openWithChooser(PluginCall call) {
+                  String rawPath = call.getString("path", "");
+                  String rawUri = call.getString("uri", "");
+                  String mimeOverride = call.getString("mimeType", null);
+                  String chooserTitle = call.getString("title", "בחר אפליקציה");
+
+                  File targetFile = resolveDeviceFile(rawPath, rawUri);
+                  if (targetFile == null || !targetFile.exists()) {
+                      call.reject("File not found");
+                      return;
+                  }
+
+                  try {
+                      String mime = mimeOverride;
+                      if (mime == null || mime.isEmpty()) {
+                          String name = targetFile.getName();
+                          int dot = name.lastIndexOf('.');
+                          if (dot > 0 && dot < name.length() - 1) {
+                              String ext = name.substring(dot + 1).toLowerCase();
+                              mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+                          }
+                      }
+                      if (mime == null || mime.isEmpty()) {
+                          mime = "*/*";
+                      }
+
+                      Uri contentUri = getContentUri(targetFile);
+                      Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+                      viewIntent.setDataAndType(contentUri, mime);
+                      viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+                      PackageManager pm = getContext().getPackageManager();
+                      List<ResolveInfo> handlers = pm.queryIntentActivities(viewIntent, 0);
+                      if (handlers == null || handlers.isEmpty()) {
+                          JSObject res = new JSObject();
+                          res.put("opened", false);
+                          res.put("noAppFound", true);
+                          call.resolve(res);
+                          return;
+                      }
+
+                      Intent chooser = Intent.createChooser(viewIntent, chooserTitle);
+                      if (getActivity() != null) {
+                          getActivity().startActivity(chooser);
+                      } else {
+                          chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          getContext().startActivity(chooser);
+                      }
+
+                      JSObject res = new JSObject();
+                      res.put("opened", true);
+                      res.put("noAppFound", false);
+                      call.resolve(res);
+                  } catch (Exception e) {
+                      call.reject("Failed to open chooser: " + e.getMessage());
+                  }
+              }
+
+              @PluginMethod
+              public void listZipEntries(PluginCall call) {
+                  String rawPath = call.getString("path", "");
+                  String rawUri = call.getString("uri", "");
+                  File zipSource = resolveDeviceFile(rawPath, rawUri);
+                  if (zipSource == null || !zipSource.exists()) {
+                      call.reject("ZIP file not found");
+                      return;
+                  }
+
+                  new Thread(() -> {
+                      try {
+                          JSArray arr = new JSArray();
+                          long fallbackTime = zipSource.lastModified();
+
+                          try (ZipFile zipFile = new ZipFile(zipSource)) {
+                              Enumeration<? extends ZipEntry> entries = zipFile.entries();
+                              while (entries.hasMoreElements()) {
+                                  ZipEntry entry = entries.nextElement();
+                                  JSObject obj = new JSObject();
+                                  obj.put("name", entry.getName());
+                                  obj.put("isDirectory", entry.isDirectory());
+                                  obj.put("size", Math.max(0L, entry.getSize()));
+                                  long t = entry.getTime();
+                                  obj.put("time", t > 0 ? t : fallbackTime);
+                                  arr.put(obj);
+                              }
+                          } catch (Exception ignored) {
+                              try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(zipSource)))) {
+                                  ZipEntry entry;
+                                  while ((entry = zis.getNextEntry()) != null) {
+                                      JSObject obj = new JSObject();
+                                      obj.put("name", entry.getName());
+                                      obj.put("isDirectory", entry.isDirectory());
+                                      obj.put("size", Math.max(0L, entry.getSize()));
+                                      long t = entry.getTime();
+                                      obj.put("time", t > 0 ? t : fallbackTime);
+                                      arr.put(obj);
+                                      zis.closeEntry();
+                                  }
+                              }
+                          }
+
+                          JSObject res = new JSObject();
+                          res.put("entries", arr);
+                          call.resolve(res);
+                      } catch (Exception e) {
+                          call.reject("Failed to read ZIP: " + e.getMessage());
+                      }
+                  }).start();
+              }
+
+              @PluginMethod
+              public void extractZip(PluginCall call) {
+                  String rawPath = call.getString("path", "");
+                  String rawUri = call.getString("uri", "");
+                  String destPath = call.getString("destPath", "");
+                  String destUri = call.getString("destUri", "");
+
+                  File zipSource = resolveDeviceFile(rawPath, rawUri);
+                  if (zipSource == null || !zipSource.exists()) {
+                      call.reject("ZIP file not found");
+                      return;
+                  }
+
+                  File destDir = resolveTargetDir(destPath, destUri);
+
+                  new Thread(() -> {
+                      try {
+                          if (!destDir.exists()) {
+                              destDir.mkdirs();
+                          }
+                          String destCanonical = destDir.getCanonicalPath();
+                          byte[] buffer = new byte[8192];
+                          int count = 0;
+
+                          try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(zipSource)))) {
+                              ZipEntry entry;
+                              while ((entry = zis.getNextEntry()) != null) {
+                                  File outFile = new File(destDir, entry.getName());
+                                  String outCanonical = outFile.getCanonicalPath();
+                                  if (!outCanonical.equals(destCanonical) && !outCanonical.startsWith(destCanonical + File.separator)) {
+                                      zis.closeEntry();
+                                      continue;
+                                  }
+
+                                  if (entry.isDirectory()) {
+                                      if (!outFile.exists()) {
+                                          outFile.mkdirs();
+                                      }
+                                  } else {
+                                      File parent = outFile.getParentFile();
+                                      if (parent != null && !parent.exists()) {
+                                          parent.mkdirs();
+                                      }
+                                      try (BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(outFile))) {
+                                          int len;
+                                          while ((len = zis.read(buffer)) > 0) {
+                                              bos.write(buffer, 0, len);
+                                          }
+                                      }
+                                      count++;
+                                  }
+                                  zis.closeEntry();
+                              }
+                          }
+
+                          JSObject res = new JSObject();
+                          res.put("extractedCount", count);
+                          res.put("destPath", destDir.getAbsolutePath());
+                          call.resolve(res);
+                      } catch (Exception e) {
+                          call.reject("Failed to extract ZIP: " + e.getMessage());
+                      }
+                  }).start();
+              }
+
+              @PluginMethod
+              public void createFolder(PluginCall call) {
+                  String rawPath = call.getString("path", "");
+                  String rawUri = call.getString("uri", "");
+                  String folderName = call.getString("name", "").trim();
+                  if (folderName.isEmpty()) {
+                      call.reject("Folder name is empty");
+                      return;
+                  }
+
+                  try {
+                      File parentDir = resolveTargetDir(rawPath, rawUri);
+                      if (!parentDir.exists()) {
+                          parentDir.mkdirs();
+                      }
+                      File newFolder = new File(parentDir, folderName);
+                      boolean created = newFolder.exists() || newFolder.mkdirs();
+                      if (created) {
+                          JSObject res = new JSObject();
+                          res.put("success", true);
+                          res.put("path", newFolder.getAbsolutePath());
+                          call.resolve(res);
+                      } else {
+                          call.reject("Failed to create folder: " + newFolder.getAbsolutePath());
+                      }
+                  } catch (Exception e) {
+                      call.reject("Error creating folder: " + e.getMessage());
+                  }
+              }
+
+              @PluginMethod
+              public void renameEntry(PluginCall call) {
+                  String rawPath = call.getString("path", "");
+                  String rawUri = call.getString("uri", "");
+                  String newName = call.getString("newName", "").trim();
+                  if (newName.isEmpty()) {
+                      call.reject("New name is empty");
+                      return;
+                  }
+                  try {
+                      File target = resolveDeviceFile(rawPath, rawUri);
+                      if (target == null || !target.exists()) {
+                          call.reject("Target not found");
+                          return;
+                      }
+                      File parent = target.getParentFile();
+                      File dest = new File(parent, newName);
+                      boolean renamed = target.renameTo(dest);
+                      if (renamed) {
+                          JSObject res = new JSObject();
+                          res.put("success", true);
+                          res.put("newPath", dest.getAbsolutePath());
+                          call.resolve(res);
+                      } else {
+                          call.reject("Failed to rename");
+                      }
+                  } catch (Exception e) {
+                      call.reject("Error renaming: " + e.getMessage());
+                  }
+              }
+
+              @PluginMethod
+              public void deleteEntry(PluginCall call) {
+                  String rawPath = call.getString("path", "");
+                  String rawUri = call.getString("uri", "");
+                  try {
+                      File target = resolveDeviceFile(rawPath, rawUri);
+                      if (target == null || !target.exists()) {
+                          JSObject res = new JSObject();
+                          res.put("success", true);
+                          call.resolve(res);
+                          return;
+                      }
+                      deleteRecursive(target);
+                      JSObject res = new JSObject();
+                      res.put("success", true);
+                      call.resolve(res);
+                  } catch (Exception e) {
+                      call.reject("Failed to delete: " + e.getMessage());
+                  }
+              }
+
+              private boolean deleteRecursive(File fileOrDirectory) {
+                  if (fileOrDirectory.isDirectory()) {
+                      File[] children = fileOrDirectory.listFiles();
+                      if (children != null) {
+                          for (File child : children) {
+                              deleteRecursive(child);
+                          }
+                      }
+                  }
+                  return fileOrDirectory.delete();
+              }
+          }
+          `;
+
+          fs.writeFileSync(path.join(pkgDir, 'NativeFilePlugin.java'), nativeFilePluginJava, 'utf8');
 
           const mainActivityJava = `package ${pkgName};
 
@@ -197,6 +650,7 @@ jobs:
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(NativeFilePlugin.class);
                   super.onCreate(savedInstanceState);
                   applyWhiteStatusBar();
                   requestStoragePermissionsImmediately();

@@ -1,14 +1,60 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { Smartphone } from 'lucide-react';
-import { SectionId } from '../data/filesData';
+import {
+  Bluetooth,
+  Clock,
+  Download,
+  FileText,
+  Heart,
+  Image as ImageIcon,
+  Mic,
+  Smartphone,
+  Star,
+} from 'lucide-react';
+import { CategoryId, CategoryMeta, HOME_CATEGORIES, SectionId } from '../data/filesData';
 import { Translations } from '../i18n/translations';
+import { ApkIcon } from './ApkIcon';
 import { SdCardIcon } from './SdCardIcon';
+
+const CATEGORY_MAP: Record<CategoryId, CategoryMeta> = HOME_CATEGORIES.reduce(
+  (acc, item) => {
+    acc[item.id] = item;
+    return acc;
+  },
+  {} as Record<CategoryId, CategoryMeta>
+);
+
+function MenuCategorySymbol({ id }: { id: CategoryId }) {
+  switch (id) {
+    case 'apps':
+      return <ApkIcon className="w-5 h-4" />;
+    case 'downloads':
+      return <Download className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />;
+    case 'bluetooth':
+      return <Bluetooth className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />;
+    case 'recordings':
+      return <Mic className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />;
+    case 'gallery':
+      return <ImageIcon className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />;
+    case 'documents':
+      return <FileText className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />;
+    case 'liked':
+      return <Heart className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />;
+    case 'saved':
+      return <Star className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />;
+    case 'recent':
+      return <Clock className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />;
+    default:
+      return null;
+  }
+}
 
 interface SideMenuProps {
   t: Translations;
   isRtl: boolean;
   isOpen: boolean;
   activeSection: SectionId;
+  categoryOrder: CategoryId[];
+  hiddenCategoryIds: CategoryId[];
   onOpen: () => void;
   onClose: () => void;
   onSelectSection: (section: SectionId) => void;
@@ -47,6 +93,8 @@ export function SideMenu({
   isRtl,
   isOpen,
   activeSection,
+  categoryOrder,
+  hiddenCategoryIds,
   onOpen,
   onClose,
   onSelectSection,
@@ -295,6 +343,10 @@ export function SideMenu({
 
   const closedClass = isRtl ? 'drawer-closed' : 'drawer-closed-ltr';
 
+  const visibleCategories = categoryOrder
+    .map((id) => CATEGORY_MAP[id])
+    .filter((item): item is CategoryMeta => Boolean(item) && !hiddenCategoryIds.includes(item.id));
+
   return (
     <div
       className={`fixed inset-0 z-50 flex justify-end ${
@@ -316,68 +368,101 @@ export function SideMenu({
         role="dialog"
         aria-modal="true"
         aria-label={t.navMenuAria}
-        style={{ touchAction: 'none' }}
+        style={{ touchAction: 'pan-y' }}
         className={`relative h-full w-[68vw] max-w-[250px] bg-white dark:bg-slate-900 border-l dir-rtl:border-l-0 dir-rtl:border-r border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isOpen ? 'drawer-open pointer-events-auto shadow-2xl' : `${closedClass} pointer-events-none shadow-none`
         }`}
       >
-        <div className="h-16 px-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center">
+        <div className="h-16 px-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center shrink-0">
           <span className="text-lg font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
             {t.appTitle}
           </span>
         </div>
 
         <nav
-          style={{ touchAction: 'none' }}
-          className="flex-1 overflow-y-auto p-3.5 pb-5 flex flex-col justify-end space-y-2"
+          style={{ touchAction: 'pan-y' }}
+          className="flex-1 overflow-y-auto p-3.5 pb-5 flex flex-col justify-between gap-4"
         >
-          <div className="pt-1 pb-1 px-1.5">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              {t.storageLocations}
-            </p>
+          <div className="space-y-1.5">
+            {visibleCategories.map((category) => {
+              const isActive = activeSection === category.id;
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  onClick={() => handleNavigate(category.id)}
+                  className={`w-full px-3 py-2.5 rounded-2xl border text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
+                    isActive
+                      ? `${category.accentBg} ${category.accentBorder} text-slate-900 dark:text-slate-100`
+                      : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`w-8 h-8 rounded-xl ${category.accentBg} ${category.accentText} border ${category.accentBorder} flex items-center justify-center shrink-0`}
+                    >
+                      <MenuCategorySymbol id={category.id} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        {t.sections[category.id]}
+                      </div>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => handleNavigate('phone')}
-            className={`w-full p-3 rounded-2xl border text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
-              activeSection === 'phone'
-                ? 'bg-blue-50/70 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-slate-900 dark:text-slate-100'
-                : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
-                <Smartphone className="w-4 h-4" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                  {t.sections.phone}
-                </div>
-              </div>
+          <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
+            <div className="pt-0.5 pb-0.5 px-1.5">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {t.storageLocations}
+              </p>
             </div>
-          </button>
 
-          <button
-            type="button"
-            onClick={() => handleNavigate('sd')}
-            className={`w-full p-3 rounded-2xl border text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
-              activeSection === 'sd'
-                ? 'bg-teal-50/70 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-slate-900 dark:text-slate-100'
-                : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0">
-                <SdCardIcon className="w-4 h-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                  {t.sections.sd}
+            <button
+              type="button"
+              onClick={() => handleNavigate('phone')}
+              className={`w-full p-3 rounded-2xl border text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
+                activeSection === 'phone'
+                  ? 'bg-blue-50/70 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-slate-900 dark:text-slate-100'
+                  : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+                  <Smartphone className="w-4 h-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    {t.sections.phone}
+                  </div>
                 </div>
               </div>
-            </div>
-          </button>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavigate('sd')}
+              className={`w-full p-3 rounded-2xl border text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
+                activeSection === 'sd'
+                  ? 'bg-teal-50/70 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-slate-900 dark:text-slate-100'
+                  : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0">
+                  <SdCardIcon className="w-4 h-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    {t.sections.sd}
+                  </div>
+                </div>
+              </div>
+            </button>
+          </div>
         </nav>
       </aside>
     </div>

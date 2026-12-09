@@ -1,32 +1,44 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Bluetooth,
+  Check,
+  CheckSquare,
   Clock,
   Download,
+  ExternalLink,
   FileArchive,
+  FilePenLine,
   FileText,
   Film,
   Folder,
+  FolderInput,
+  FolderPlus,
+  Copy,
   Heart,
   Image as ImageIcon,
   LayoutGrid,
   List,
   Mic,
   Music,
+  Pencil,
   Smartphone,
   Star,
+  Trash2,
   X,
 } from 'lucide-react';
 import { BrowserSectionId, FileEntry, FileKind, LayoutMode } from '../data/filesData';
 import { Translations } from '../i18n/translations';
-import { getPreviewUrl } from '../utils/fileScanner';
+import { getPreviewUrl, isZipFileName } from '../utils/fileScanner';
 import { ApkIcon } from './ApkIcon';
+import { FolderPickerModal } from './FolderPickerModal';
 import { SdCardIcon } from './SdCardIcon';
 
 interface FilesBrowserViewProps {
   t: Translations;
+  isRtl: boolean;
   activeSection: BrowserSectionId;
   isSubfolder: boolean;
+  currentFolder: FileEntry | null;
   sectionTitle: string;
   items: FileEntry[];
   layoutMode: LayoutMode;
@@ -34,12 +46,31 @@ interface FilesBrowserViewProps {
   isScanning: boolean;
   isSelectedLiked: boolean;
   isSelectedSaved: boolean;
+  phoneTree: FileEntry[];
+  sdTree: FileEntry[];
+  statusNotice: string | null;
+  onDismissNotice: () => void;
   onChangeLayout: (mode: LayoutMode) => void;
   onToggleLike: (file: FileEntry) => void;
   onToggleSave: (file: FileEntry) => void;
   onOpenFolder: (folder: FileEntry) => void;
   onSelectFile: (file: FileEntry) => void;
+  onTouchFile?: (file: FileEntry) => void;
   onCloseFileModal: () => void;
+  onOpenZip: (entry: FileEntry) => Promise<void>;
+  onTapApk: (entry: FileEntry) => Promise<void>;
+  onTapAudio: (entry: FileEntry) => Promise<void>;
+  onOpenWithApp: (entry: FileEntry) => Promise<void>;
+  onCreateFolder: (folderName: string) => Promise<void>;
+  onRenameEntry: (entry: FileEntry, newName: string) => Promise<void>;
+  onDeleteEntries: (entries: FileEntry[]) => Promise<void>;
+  onExtractZip: (entry: FileEntry, destPath: string, destUri?: string) => Promise<void>;
+  onTransferEntries: (
+    entries: FileEntry[],
+    destPath: string,
+    destUri: string | undefined,
+    mode: 'move' | 'copy'
+  ) => Promise<void>;
 }
 
 function EmptySectionIcon({
@@ -133,8 +164,10 @@ function getKindLabel(kind: FileKind, t: Translations): string {
 
 export function FilesBrowserView({
   t,
+  isRtl,
   activeSection,
   isSubfolder,
+  currentFolder,
   sectionTitle,
   items,
   layoutMode,
@@ -142,14 +175,55 @@ export function FilesBrowserView({
   isScanning,
   isSelectedLiked,
   isSelectedSaved,
+  phoneTree,
+  sdTree,
+  statusNotice,
+  onDismissNotice,
   onChangeLayout,
   onToggleLike,
   onToggleSave,
   onOpenFolder,
   onSelectFile,
+  onTouchFile,
   onCloseFileModal,
+  onOpenZip,
+  onTapApk,
+  onTapAudio,
+  onOpenWithApp,
+  onCreateFolder,
+  onRenameEntry,
+  onDeleteEntries,
+  onExtractZip,
+  onTransferEntries,
 }: FilesBrowserViewProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [selectedItems, setSelectedItems] = useState<FileEntry[]>([]);
+
+  const [showNewFolderModal, setShowNewFolderModal] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
+
+  const [showRenameModal, setShowRenameModal] = useState(false);
+  const [renameValue, setRenameValue] = useState('');
+
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showEditSheet, setShowEditSheet] = useState(false);
+
+  const [pickerMode, setPickerMode] = useState<'extract' | 'move' | 'copy' | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
+
+  const holdTimerRef = useRef<number | null>(null);
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const didLongPressRef = useRef(false);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setSelectedItems([]);
+    setShowEditSheet(false);
+    setShowRenameModal(false);
+    setShowDeleteModal(false);
+    setPickerMode(null);
+    scrollContainerRef.current?.scrollTo({ top: 0 });
+  }, [activeSection, currentFolder]);
 
   useEffect(() => {
     if (!selectedFile) {
@@ -171,57 +245,239 @@ export function FilesBrowserView({
     };
   }, [selectedFile]);
 
-  const handleItemClick = (entry: FileEntry) => {
+  const cancelLongPressTimer = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    pointerStartRef.current = null;
+  };
+
+  const handleItemPointerDown = (event: React.PointerEvent, entry: FileEntry) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    cancelLongPressTimer();
+    didLongPressRef.current = false;
+    pointerStartRef.current = { x: event.clientX, y: event.clientY };
+
+    holdTimerRef.current = window.setTimeout(() => {
+      holdTimerRef.current = null;
+      didLongPressRef.current = true;
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(25);
+      }
+      setSelectedItems((prev) => (prev.some((i) => i.id === entry.id) ? prev : [...prev, entry]));
+      if (entry.kind !== 'folder' && !entry.isInsideZip) {
+        onTouchFile?.(entry);
+      }
+    }, 420);
+  };
+
+  const handleItemPointerMove = (event: React.PointerEvent) => {
+    if (!pointerStartRef.current) return;
+    const dist = Math.hypot(
+      event.clientX - pointerStartRef.current.x,
+      event.clientY - pointerStartRef.current.y
+    );
+    if (dist > 12) {
+      cancelLongPressTimer();
+    }
+  };
+
+  const handleItemClick = async (entry: FileEntry) => {
+    if (didLongPressRef.current) {
+      didLongPressRef.current = false;
+      return;
+    }
+
+    if (selectedItems.length > 0) {
+      setSelectedItems((prev) =>
+        prev.some((i) => i.id === entry.id)
+          ? prev.filter((i) => i.id !== entry.id)
+          : [...prev, entry]
+      );
+      return;
+    }
+
     if (entry.kind === 'folder') {
       onOpenFolder(entry);
+      return;
+    }
+
+    if (isZipFileName(entry.name) && !entry.isInsideZip) {
+      await onOpenZip(entry);
+      return;
+    }
+
+    if (entry.kind === 'apk' && !entry.isInsideZip) {
+      await onTapApk(entry);
+      return;
+    }
+
+    if (entry.kind === 'audio' && !entry.isInsideZip) {
+      await onTapAudio(entry);
+      return;
+    }
+
+    onSelectFile(entry);
+  };
+
+  const handleConfirmNewFolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newFolderName.trim();
+    if (!name || isBusy) return;
+    setIsBusy(true);
+    try {
+      await onCreateFolder(name);
+      setShowNewFolderModal(false);
+      setNewFolderName('');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleConfirmRename = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedItems.length !== 1 || isBusy) return;
+    const target = selectedItems[0];
+    const trimmed = renameValue.trim();
+    if (!trimmed || trimmed === target.name) {
+      setShowRenameModal(false);
+      return;
+    }
+    setIsBusy(true);
+    try {
+      await onRenameEntry(target, trimmed);
+      setShowRenameModal(false);
+      setSelectedItems([]);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    const targets = selectedItems.filter((item) => !item.isInsideZip);
+    if (targets.length === 0 || isBusy) return;
+    setIsBusy(true);
+    try {
+      await onDeleteEntries(targets);
+      setShowDeleteModal(false);
+      setSelectedItems([]);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleExtractHere = async () => {
+    if (selectedItems.length !== 1 || isBusy) return;
+    const target = selectedItems[0];
+    const parentPath = target.path.includes('/')
+      ? target.path.slice(0, target.path.lastIndexOf('/'))
+      : '';
+    const baseZipName = target.name.replace(/\.zip$/i, '') || 'extracted';
+    const targetPath = parentPath ? `${parentPath}/${baseZipName}` : baseZipName;
+    let targetUri: string | undefined;
+    if (target.uri && target.uri.includes('/storage/') && !target.uri.includes('/storage/emulated/')) {
+      const parentUri = target.uri.slice(0, target.uri.lastIndexOf('/'));
+      targetUri = `${parentUri}/${baseZipName}`;
+    }
+
+    setIsBusy(true);
+    setShowEditSheet(false);
+    try {
+      await onExtractZip(target, targetPath, targetUri);
+      setSelectedItems([]);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handlePickerConfirm = async (destPath: string, destUri?: string) => {
+    const targets = selectedItems.filter((item) => !item.isInsideZip);
+    if (targets.length === 0 || !pickerMode || isBusy) return;
+    const mode = pickerMode;
+    setPickerMode(null);
+    setIsBusy(true);
+    try {
+      if (mode === 'extract') {
+        const zipTarget = targets[0];
+        const baseZipName = zipTarget.name.replace(/\.zip$/i, '') || 'extracted';
+        const finalPath = destPath ? `${destPath}/${baseZipName}` : baseZipName;
+        const finalUri = destUri ? `${destUri.replace(/\/$/, '')}/${baseZipName}` : undefined;
+        await onExtractZip(zipTarget, finalPath, finalUri);
+      } else {
+        await onTransferEntries(targets, destPath, destUri, mode);
+      }
+      setSelectedItems([]);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const isInsideZipView = Boolean(currentFolder?.isZipArchive || currentFolder?.isInsideZip);
+  const selectedIdSet = new Set(selectedItems.map((i) => i.id));
+  const hasSelection = selectedItems.length > 0;
+  const actionItem = selectedItems.length === 1 ? selectedItems[0] : null;
+  const editableSelected = selectedItems.filter((item) => !item.isInsideZip);
+  const canEditSelected = editableSelected.length > 0;
+  const canRenameSelected = Boolean(actionItem && !actionItem.isInsideZip);
+  const isSelectedZip = Boolean(actionItem && isZipFileName(actionItem.name) && !actionItem.isInsideZip);
+  const allSelected = items.length > 0 && items.every((item) => selectedIdSet.has(item.id));
+
+  const handleToggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedItems([]);
     } else {
-      onSelectFile(entry);
+      setSelectedItems([...items]);
     }
   };
 
   return (
-    <section aria-label={sectionTitle} className="pt-[72px] sm:pt-[84px] pb-6 sm:pb-8">
-      <div className="fixed top-[65px] inset-x-0 z-20 bg-[#f6f8fb]/95 dark:bg-slate-950/95 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-3 sm:pt-7 sm:pb-4 flex items-center justify-between gap-4">
-          <div className="text-sm text-slate-500 dark:text-slate-400 tabular-nums">
+    <section
+      aria-label={sectionTitle}
+      className="flex-1 min-h-0 w-full flex flex-col overflow-hidden"
+    >
+      <div className="shrink-0 w-full bg-white dark:bg-slate-900">
+        <div className="w-full px-3 sm:px-4 pt-2.5 pb-2 sm:pt-3 sm:pb-2.5 flex items-center justify-between gap-2">
+          <div className="text-sm font-medium text-slate-600 dark:text-slate-300 tabular-nums truncate">
             {isScanning ? t.scanningFiles : t.formatItemsCount(items.length)}
           </div>
 
-          <div
-            role="group"
-            aria-label={t.layoutGroupAria}
-            className="flex items-center gap-1 shrink-0"
-          >
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              onClick={() => onChangeLayout('grid')}
-              aria-pressed={layoutMode === 'grid'}
-              aria-label={t.gridView}
-              className={`icon-btn w-10 h-10 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer focus:outline-none ${
-                layoutMode === 'grid'
-                  ? 'text-blue-600 dark:text-blue-400'
-                  : 'text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-              }`}
+              onClick={() => onChangeLayout(layoutMode === 'grid' ? 'list' : 'grid')}
+              aria-label={layoutMode === 'grid' ? t.listView : t.gridView}
+              className="icon-btn w-10 h-10 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 active:text-blue-600 dark:active:text-blue-400 transition-colors shrink-0 cursor-pointer focus:outline-none"
             >
-              <LayoutGrid className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onChangeLayout('list')}
-              aria-pressed={layoutMode === 'list'}
-              aria-label={t.listView}
-              className={`icon-btn w-10 h-10 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer focus:outline-none ${
-                layoutMode === 'list'
-                  ? 'text-blue-600 dark:text-blue-400'
-                  : 'text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-              }`}
-            >
-              <List className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+              {layoutMode === 'grid' ? (
+                <List className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+              ) : (
+                <LayoutGrid className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+              )}
             </button>
           </div>
         </div>
       </div>
+
+      <div
+        ref={scrollContainerRef}
+        className="flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain px-1 sm:px-2 py-1.5"
+      >
+        {statusNotice && (
+        <div className="mb-3 rounded-2xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800 px-4 py-3 flex items-center justify-between gap-3 shadow-sm">
+          <p className="text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100">
+            {statusNotice}
+          </p>
+          <button
+            type="button"
+            onClick={onDismissNotice}
+            aria-label={t.close}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 cursor-pointer focus:outline-none"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {items.length === 0 ? (
         <div className="py-16 sm:py-24 px-4 text-center flex flex-col items-center justify-center">
@@ -231,83 +487,480 @@ export function FilesBrowserView({
           </p>
         </div>
       ) : layoutMode === 'grid' ? (
-        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
-          {items.map((entry) => (
-            <div key={entry.id} className="relative w-full pb-[100%]">
-              <button
-                type="button"
-                onClick={() => handleItemClick(entry)}
-                className="group absolute inset-0 w-full h-full p-3 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg text-left dir-rtl:text-right flex flex-col justify-between gap-2 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md hover:shadow-slate-900/5 active:scale-[0.99] transition-all duration-150 cursor-pointer focus:outline-none"
-              >
-                <div
-                  className={`w-10 h-10 rounded-lg ${getKindBg(entry.kind)} flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105`}
+        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-1.5 sm:gap-2.5 w-full">
+          {items.map((entry) => {
+            const isSelected = selectedIdSet.has(entry.id);
+            const isFolder = entry.kind === 'folder';
+            return (
+              <div key={entry.id} className="relative w-full pb-[100%]">
+                <button
+                  type="button"
+                  data-no-press={isFolder ? 'true' : undefined}
+                  onPointerDown={(e) => handleItemPointerDown(e, entry)}
+                  onPointerMove={handleItemPointerMove}
+                  onPointerUp={cancelLongPressTimer}
+                  onPointerCancel={cancelLongPressTimer}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onClick={() => handleItemClick(entry)}
+                  className={`group absolute inset-0 w-full h-full p-3 rounded-lg text-left dir-rtl:text-right flex flex-col justify-between gap-2 transition-all duration-150 cursor-pointer focus:outline-none bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md hover:shadow-slate-900/5 ${
+                    isFolder ? '' : 'active:scale-[0.99]'
+                  }`}
                 >
-                  <FileTypeIcon kind={entry.kind} className="w-5 h-5" />
-                </div>
-
-                <div className="min-w-0 w-full">
                   <div
-                    className="text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 truncate"
-                    title={entry.name}
+                    className={`relative w-10 h-10 rounded-lg ${getKindBg(entry.kind)} flex items-center justify-center shrink-0 transition-transform duration-150 ${
+                      isFolder ? '' : 'group-hover:scale-105'
+                    }`}
                   >
-                    {entry.name}
-                  </div>
-                  <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 flex items-center gap-1 truncate">
-                    <span>
-                      {entry.kind === 'folder'
-                        ? t.formatItemsCount(entry.children?.length ?? 0)
-                        : entry.size}
-                    </span>
-                    {entry.modified && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="truncate">{entry.modified}</span>
-                      </>
+                    <FileTypeIcon kind={entry.kind} className="w-5 h-5" />
+                    {isSelected && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-blue-600 text-white border-2 border-white dark:border-slate-900 flex items-center justify-center shadow-sm"
+                      >
+                        <Check className="w-3 h-3" strokeWidth={3} />
+                      </span>
                     )}
+                  </div>
+
+                  <div className="min-w-0 w-full">
+                    <div
+                      className="text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 truncate"
+                      title={entry.name}
+                    >
+                      {entry.name}
+                    </div>
+                    <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 flex items-center gap-1 truncate">
+                      <span>
+                        {entry.kind === 'folder'
+                          ? t.formatItemsCount(entry.children?.length ?? 0)
+                          : entry.size}
+                      </span>
+                      {entry.modified && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="truncate">{entry.modified}</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="w-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl sm:rounded-2xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
+          {items.map((entry) => {
+            const isSelected = selectedIdSet.has(entry.id);
+            const isFolder = entry.kind === 'folder';
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                data-no-press={isFolder ? 'true' : undefined}
+                onPointerDown={(e) => handleItemPointerDown(e, entry)}
+                onPointerMove={handleItemPointerMove}
+                onPointerUp={cancelLongPressTimer}
+                onPointerCancel={cancelLongPressTimer}
+                onContextMenu={(e) => e.preventDefault()}
+                onClick={() => handleItemClick(entry)}
+                className={`w-full min-h-[64px] px-4 py-3 flex items-center justify-between gap-3 text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none hover:bg-slate-50 dark:hover:bg-slate-800/70 ${
+                  isFolder ? '' : 'active:bg-slate-100/80 dark:active:bg-slate-800'
+                }`}
+              >
+                <div className="flex items-center gap-3.5 min-w-0 w-full">
+                  <div
+                    className={`relative w-10 h-10 rounded-xl ${getKindBg(entry.kind)} flex items-center justify-center shrink-0`}
+                  >
+                    <FileTypeIcon kind={entry.kind} className="w-5 h-5" />
+                    {isSelected && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-blue-600 text-white border-2 border-white dark:border-slate-900 flex items-center justify-center shadow-sm"
+                      >
+                        <Check className="w-3 h-3" strokeWidth={3} />
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                      {entry.name}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 flex items-center gap-1.5">
+                      <span>
+                        {entry.kind === 'folder'
+                          ? t.formatItemsCount(entry.children?.length ?? 0)
+                          : entry.size}
+                      </span>
+                      {entry.modified && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{entry.modified}</span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
               </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
-      ) : (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
-          {items.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              onClick={() => handleItemClick(entry)}
-              className="w-full min-h-[64px] px-4 py-3 flex items-center justify-between gap-3 text-left dir-rtl:text-right hover:bg-slate-50 dark:hover:bg-slate-800/70 active:bg-slate-100/80 dark:active:bg-slate-800 transition-colors cursor-pointer focus:outline-none"
-            >
-              <div className="flex items-center gap-3.5 min-w-0 w-full">
-                <div
-                  className={`w-10 h-10 rounded-xl ${getKindBg(entry.kind)} flex items-center justify-center shrink-0`}
-                >
-                  <FileTypeIcon kind={entry.kind} className="w-5 h-5" />
-                </div>
+      )}
+      </div>
 
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
-                    {entry.name}
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 flex items-center gap-1.5">
-                    <span>
-                      {entry.kind === 'folder'
-                        ? t.formatItemsCount(entry.children?.length ?? 0)
-                        : entry.size}
-                    </span>
-                    {entry.modified && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>{entry.modified}</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
+      {/* Bottom persistent Plus / Select All + Long-press actions */}
+      <div className="shrink-0 w-full bg-white dark:bg-slate-900">
+        <div
+          dir="ltr"
+          className="w-full px-3 sm:px-4 h-14 flex items-center justify-between gap-1.5"
+        >
+          <div className="shrink-0 flex items-center gap-1">
+            <button
+              type="button"
+              disabled={isInsideZipView || isBusy}
+              onClick={() => {
+                setNewFolderName('');
+                setShowNewFolderModal(true);
+              }}
+              aria-label={t.newFolderTitle}
+              className={`icon-btn w-10 h-10 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer focus:outline-none ${
+                showNewFolderModal
+                  ? 'text-blue-600 dark:text-blue-400 bg-blue-100/60 dark:bg-blue-950/60'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100 active:text-blue-600 dark:active:text-blue-400 active:bg-blue-100/60 dark:active:bg-blue-950/60'
+              } ${isInsideZipView ? 'opacity-40 cursor-not-allowed' : ''}`}
+            >
+              <FolderPlus className="w-[19px] h-[19px] shrink-0" aria-hidden="true" />
             </button>
-          ))}
+
+            {items.length > 0 && (
+              <button
+                type="button"
+                dir={isRtl ? 'rtl' : 'ltr'}
+                onClick={handleToggleSelectAll}
+                aria-pressed={allSelected}
+                aria-label={allSelected ? t.deselectAll : t.selectAll}
+                className={`icon-btn h-10 px-2.5 sm:px-3 rounded-full flex items-center gap-1.5 text-sm font-medium transition-colors shrink-0 cursor-pointer focus:outline-none ${
+                  allSelected
+                    ? 'text-blue-600 dark:text-blue-400 bg-blue-100/60 dark:bg-blue-950/60'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100 active:text-blue-600 dark:active:text-blue-400 active:bg-blue-100/60 dark:active:bg-blue-950/60'
+                }`}
+              >
+                <CheckSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{allSelected ? t.deselectAll : t.selectAll}</span>
+              </button>
+            )}
+          </div>
+
+          <div
+            dir={isRtl ? 'rtl' : 'ltr'}
+            className={`min-w-0 flex-1 flex items-center gap-0.5 sm:gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+              isRtl ? 'justify-start' : 'justify-end'
+            }`}
+          >
+            {hasSelection && (
+              <>
+                <button
+                  type="button"
+                  disabled={!canEditSelected || isBusy}
+                  onClick={() => setShowEditSheet(true)}
+                  className={`icon-btn h-10 px-2 sm:px-2.5 rounded-full flex items-center gap-1.5 text-sm font-medium transition-colors shrink-0 cursor-pointer focus:outline-none ${
+                    showEditSheet
+                      ? 'text-blue-600 dark:text-blue-400 bg-blue-100/60 dark:bg-blue-950/60'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100 active:text-blue-600 dark:active:text-blue-400 active:bg-blue-100/60 dark:active:bg-blue-950/60'
+                  } ${!canEditSelected ? 'opacity-40 cursor-not-allowed' : ''}`}
+                >
+                  <Pencil className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t.editAction}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!canRenameSelected || isBusy}
+                  onClick={() => {
+                    if (!actionItem) return;
+                    setRenameValue(actionItem.name);
+                    setShowRenameModal(true);
+                  }}
+                  className={`icon-btn h-10 px-2 sm:px-2.5 rounded-full flex items-center gap-1.5 text-sm font-medium transition-colors shrink-0 cursor-pointer focus:outline-none ${
+                    showRenameModal
+                      ? 'text-blue-600 dark:text-blue-400 bg-blue-100/60 dark:bg-blue-950/60'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100 active:text-blue-600 dark:active:text-blue-400 active:bg-blue-100/60 dark:active:bg-blue-950/60'
+                  } ${!canRenameSelected ? 'opacity-40 cursor-not-allowed' : ''}`}
+                >
+                  <FilePenLine className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t.renameAction}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!canEditSelected || isBusy}
+                  onClick={() => setShowDeleteModal(true)}
+                  className={`icon-btn h-10 px-2 sm:px-2.5 rounded-full flex items-center gap-1.5 text-sm font-medium transition-colors shrink-0 cursor-pointer focus:outline-none ${
+                    showDeleteModal
+                      ? 'text-blue-600 dark:text-blue-400 bg-blue-100/60 dark:bg-blue-950/60'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100 active:text-blue-600 dark:active:text-blue-400 active:bg-blue-100/60 dark:active:bg-blue-950/60'
+                  } ${!canEditSelected ? 'opacity-40 cursor-not-allowed' : ''}`}
+                >
+                  <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t.deleteAction}</span>
+                </button>
+              </>
+            )}
+          </div>
         </div>
+      </div>
+
+      {/* Create New Folder Modal */}
+      {showNewFolderModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/40 backdrop-blur-[2px]"
+          onClick={() => setShowNewFolderModal(false)}
+        >
+          <form
+            onSubmit={handleConfirmNewFolder}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-sm bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4"
+          >
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {t.newFolderTitle}
+            </h2>
+            <input
+              type="text"
+              autoFocus
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
+              placeholder={t.folderNamePlaceholder}
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:border-blue-600"
+            />
+            <div className="flex gap-2.5">
+              <button
+                type="submit"
+                disabled={!newFolderName.trim() || isBusy}
+                className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer focus:outline-none"
+              >
+                {t.createAction}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowNewFolderModal(false)}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium cursor-pointer focus:outline-none"
+              >
+                {t.cancel}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Rename Modal */}
+      {showRenameModal && actionItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/40 backdrop-blur-[2px]"
+          onClick={() => setShowRenameModal(false)}
+        >
+          <form
+            onSubmit={handleConfirmRename}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-sm bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4"
+          >
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {t.renameTitle}
+            </h2>
+            <input
+              type="text"
+              autoFocus
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:border-blue-600"
+            />
+            <div className="flex gap-2.5">
+              <button
+                type="submit"
+                disabled={!renameValue.trim() || isBusy}
+                className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer focus:outline-none"
+              >
+                {t.saveRename}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowRenameModal(false)}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium cursor-pointer focus:outline-none"
+              >
+                {t.cancel}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteModal && hasSelection && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/40 backdrop-blur-[2px]"
+          onClick={() => setShowDeleteModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-sm bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4"
+          >
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {t.deleteTitle}
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300 break-words">
+              {actionItem
+                ? t.deleteConfirmMessage(actionItem.name)
+                : t.deleteConfirmMultiple(editableSelected.length)}
+            </p>
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={handleConfirmDelete}
+                className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer focus:outline-none"
+              >
+                {t.deleteAction}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(false)}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium cursor-pointer focus:outline-none"
+              >
+                {t.cancel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit / Extract Action Sheet Modal */}
+      {showEditSheet && hasSelection && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/40 backdrop-blur-[2px]"
+          onClick={() => setShowEditSheet(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-sm bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
+                {actionItem ? actionItem.name : t.formatSelectedCount(selectedItems.length)}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowEditSheet(false)}
+                aria-label={t.close}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer focus:outline-none"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {isSelectedZip && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditSheet(false);
+                    setPickerMode('extract');
+                  }}
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-sm font-semibold flex items-center gap-3 cursor-pointer focus:outline-none"
+                >
+                  <FileArchive className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t.extractToFolder}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExtractHere}
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-medium flex items-center gap-3 cursor-pointer focus:outline-none"
+                >
+                  <FolderInput className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t.extractHere}</span>
+                </button>
+              </>
+            )}
+
+            {canEditSelected && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditSheet(false);
+                    setPickerMode('move');
+                  }}
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-medium flex items-center gap-3 cursor-pointer focus:outline-none"
+                >
+                  <FolderInput className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t.moveToFolder}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditSheet(false);
+                    setPickerMode('copy');
+                  }}
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-medium flex items-center gap-3 cursor-pointer focus:outline-none"
+                >
+                  <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t.copyToFolder}</span>
+                </button>
+              </>
+            )}
+
+            {actionItem && actionItem.kind !== 'folder' && !actionItem.isInsideZip && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const target = actionItem;
+                  setShowEditSheet(false);
+                  await onOpenWithApp(target);
+                }}
+                className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-medium flex items-center gap-3 cursor-pointer focus:outline-none"
+              >
+                <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t.openWithApp}</span>
+              </button>
+            )}
+
+            {actionItem && (
+              <button
+                type="button"
+                onClick={() => {
+                  const target = actionItem;
+                  setShowEditSheet(false);
+                  onSelectFile(target);
+                }}
+                className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-medium flex items-center gap-3 cursor-pointer focus:outline-none"
+              >
+                <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t.fileDetails}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Folder Picker for Extract / Move / Copy */}
+      {pickerMode && hasSelection && (
+        <FolderPickerModal
+          t={t}
+          isRtl={isRtl}
+          title={t.chooseTargetFolder}
+          confirmLabel={
+            pickerMode === 'extract'
+              ? t.extractIntoThisFolder
+              : pickerMode === 'move'
+              ? t.moveHere
+              : t.copyHere
+          }
+          phoneTree={phoneTree}
+          sdTree={sdTree}
+          onConfirm={handlePickerConfirm}
+          onClose={() => setPickerMode(null)}
+        />
       )}
 
       {selectedFile && (
@@ -376,7 +1029,7 @@ export function FilesBrowserView({
                 type="button"
                 onClick={() => onToggleLike(selectedFile)}
                 aria-pressed={isSelectedLiked}
-                className={`min-h-[44px] px-3 py-2 rounded-xl border text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                className={`min-h-[44px] px-3 py-2 rounded-xl border text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus:outline-none ${
                   isSelectedLiked
                     ? 'bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-800 text-red-600 dark:text-red-400'
                     : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
@@ -393,7 +1046,7 @@ export function FilesBrowserView({
                 type="button"
                 onClick={() => onToggleSave(selectedFile)}
                 aria-pressed={isSelectedSaved}
-                className={`min-h-[44px] px-3 py-2 rounded-xl border text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                className={`min-h-[44px] px-3 py-2 rounded-xl border text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus:outline-none ${
                   isSelectedSaved
                     ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400'
                     : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
@@ -429,10 +1082,20 @@ export function FilesBrowserView({
             </dl>
 
             <div className="mt-6 flex flex-col gap-2">
-              {previewUrl && (
+              {selectedFile.kind === 'apk' && !selectedFile.isInsideZip && (
+                <button
+                  type="button"
+                  onClick={() => onTapApk(selectedFile)}
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-green-600 hover:bg-green-700 text-white text-sm font-medium text-center transition-colors cursor-pointer focus:outline-none flex items-center justify-center"
+                >
+                  {t.openFileAction}
+                </button>
+              )}
+              {previewUrl && selectedFile.kind !== 'apk' && (
                 <a
                   href={previewUrl}
                   download={selectedFile.name}
+                  onClick={() => onTouchFile?.(selectedFile)}
                   className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium text-center transition-colors focus:outline-none flex items-center justify-center"
                 >
                   {t.openFileAction}

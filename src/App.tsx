@@ -18,9 +18,17 @@ import {
 } from './data/filesData';
 import { LANGUAGE_OPTIONS, TRANSLATIONS } from './i18n/translations';
 import {
+  createNewFolderOnDevice,
+  deleteEntryOnDevice,
   detectCategoriesForEntry,
+  extractZipArchive,
   getFileUniqueKey,
+  installApkOnDevice,
+  loadZipArchiveTree,
+  openWithSystemChooser,
+  renameEntryOnDevice,
   scanDeviceStorageAutomatically,
+  transferEntryToFolder,
 } from './utils/fileScanner';
 
 const DEFAULT_CATEGORY_ORDER: CategoryId[] = HOME_CATEGORIES.map((c) => c.id);
@@ -166,11 +174,15 @@ export default function App() {
   const [isScanning, setIsScanning] = useState(false);
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
   const [errorCopied, setErrorCopied] = useState(false);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [likedFileKeys, setLikedFileKeys] = useState<string[]>(() =>
     readStoredStringArray('myfiles_liked_keys')
   );
   const [savedFileKeys, setSavedFileKeys] = useState<string[]>(() =>
     readStoredStringArray('myfiles_saved_keys')
+  );
+  const [recentFileKeys, setRecentFileKeys] = useState<string[]>(() =>
+    readStoredStringArray('myfiles_recent_keys')
   );
 
   useEffect(() => {
@@ -190,51 +202,82 @@ export default function App() {
   const lastScanTimestampRef = useRef(0);
 
   const runStorageScan = useCallback(
-    (force = false) => {
-      if (scanInFlightRef.current) return;
+    async (force = false) => {
+      if (scanInFlightRef.current && !force) return null;
       const now = Date.now();
-      if (!force && now - lastScanTimestampRef.current < 1200) return;
+      if (!force && now - lastScanTimestampRef.current < 1200) return null;
 
       scanInFlightRef.current = true;
       lastScanTimestampRef.current = now;
       setIsScanning(true);
 
-      scanDeviceStorageAutomatically(language)
-        .then((result) => {
-          setScannedFiles(result.flatFiles);
-          setPhoneTree(result.phoneTree);
-          setSdTree(result.sdTree);
-        })
-        .catch((error: unknown) => {
-          const msg =
-            error instanceof Error
-              ? `${error.name}: ${error.message}\n${error.stack ?? ''}`
-              : String(error);
-          setRuntimeError(msg);
-        })
-        .finally(() => {
-          scanInFlightRef.current = false;
-          setIsScanning(false);
+      try {
+        const result = await scanDeviceStorageAutomatically(language);
+        setScannedFiles(result.flatFiles);
+        setPhoneTree(result.phoneTree);
+        setSdTree(result.sdTree);
+
+        setFolderStack((prevStack) => {
+          if (prevStack.length === 0) return prevStack;
+          const allRoots = [...result.phoneTree, ...result.sdTree];
+          const findByIdOrPath = (nodes: FileEntry[], id: string, path: string): FileEntry | null => {
+            for (const node of nodes) {
+              if (node.id === id || (path && node.path === path)) return node;
+              if (node.children) {
+                const found = findByIdOrPath(node.children, id, path);
+                if (found) return found;
+              }
+            }
+            return null;
+          };
+
+          const updated: FileEntry[] = [];
+          for (const item of prevStack) {
+            if (item.isZipArchive || item.isInsideZip) {
+              updated.push(item);
+              continue;
+            }
+            const refreshed = findByIdOrPath(allRoots, item.id, item.path);
+            if (refreshed) {
+              updated.push(refreshed);
+            } else {
+              updated.push(item);
+            }
+          }
+          return updated;
         });
+
+        return result;
+      } catch (error: unknown) {
+        const msg =
+          error instanceof Error
+            ? `${error.name}: ${error.message}\n${error.stack ?? ''}`
+            : String(error);
+        setRuntimeError(msg);
+        return null;
+      } finally {
+        scanInFlightRef.current = false;
+        setIsScanning(false);
+      }
     },
     [language]
   );
 
   useEffect(() => {
-    runStorageScan(true);
+    void runStorageScan(true);
 
     const handlePermissionOrResume = () => {
-      runStorageScan(true);
+      void runStorageScan(true);
     };
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        runStorageScan(false);
+        void runStorageScan(false);
       }
     };
 
     const handleFocus = () => {
-      runStorageScan(false);
+      void runStorageScan(false);
     };
 
     window.addEventListener('storagePermissionUpdated', handlePermissionOrResume);
@@ -322,10 +365,18 @@ export default function App() {
   }, [savedFileKeys]);
 
   useEffect(() => {
+    try {
+      window.localStorage.setItem('myfiles_recent_keys', JSON.stringify(recentFileKeys));
+    } catch {
+      // ignore storage access issues
+    }
+  }, [recentFileKeys]);
+
+  useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
       const button = target?.closest('button');
-      if (!button || button.disabled) return;
+      if (!button || button.disabled || button.dataset.noPress === 'true') return;
       triggerButtonPressFeedback(button, event.clientX, event.clientY);
     };
 
@@ -333,7 +384,7 @@ export default function App() {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       const target = event.target as HTMLElement | null;
       const button = target?.closest('button');
-      if (!button || button.disabled) return;
+      if (!button || button.disabled || button.dataset.noPress === 'true') return;
       triggerButtonPressFeedback(button);
     };
 
@@ -397,7 +448,22 @@ export default function App() {
     setHiddenCategoryIds((prev) => prev.filter((item) => item !== id));
   };
 
+  const recordRecentFile = useCallback((entry: FileEntry) => {
+    if (entry.kind === 'folder' || entry.isInsideZip) return;
+    const key = getFileUniqueKey(entry);
+    setRecentFileKeys((prev) => {
+      const next = [key, ...prev.filter((item) => item !== key)];
+      return next.slice(0, 60);
+    });
+  }, []);
+
+  const removeRecentFile = useCallback((entry: FileEntry) => {
+    const key = getFileUniqueKey(entry);
+    setRecentFileKeys((prev) => prev.filter((item) => item !== key));
+  }, []);
+
   const handleToggleLike = (entry: FileEntry) => {
+    recordRecentFile(entry);
     const key = getFileUniqueKey(entry);
     setLikedFileKeys((prev) =>
       prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
@@ -405,6 +471,7 @@ export default function App() {
   };
 
   const handleToggleSave = (entry: FileEntry) => {
+    recordRecentFile(entry);
     const key = getFileUniqueKey(entry);
     setSavedFileKeys((prev) =>
       prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
@@ -429,10 +496,45 @@ export default function App() {
       sd: sdTree,
     };
 
-    for (const entry of scannedFiles) {
+    // Combine flat scanned files and all folder nodes from phoneTree and sdTree
+    const allEntriesMap = new Map<string, FileEntry>();
+    for (const f of scannedFiles) {
+      allEntriesMap.set(f.id, f);
+    }
+    const traverseCollect = (nodes: FileEntry[]) => {
+      for (const n of nodes) {
+        if (!allEntriesMap.has(n.id)) {
+          allEntriesMap.set(n.id, n);
+        }
+        if (n.children && n.children.length > 0) {
+          traverseCollect(n.children);
+        }
+      }
+    };
+    traverseCollect(phoneTree);
+    traverseCollect(sdTree);
+
+    const allEntries = Array.from(allEntriesMap.values());
+
+    for (const entry of allEntries) {
       const categories = detectCategoriesForEntry(entry);
       for (const cat of categories) {
         if (cat !== 'phone' && cat !== 'sd' && cat !== 'liked' && cat !== 'saved' && cat !== 'recent') {
+          // Do not display root storage folder heads (e.g. "Download") inside their own category view
+          const isCategoryRootFolder =
+            entry.kind === 'folder' &&
+            (entry.path.toLowerCase() === 'download' ||
+              entry.path.toLowerCase() === 'downloads' ||
+              entry.path.toLowerCase() === 'documents' ||
+              entry.path.toLowerCase() === 'document' ||
+              entry.path.toLowerCase() === 'bluetooth' ||
+              entry.path.toLowerCase() === 'recordings' ||
+              entry.path.toLowerCase() === 'recording' ||
+              entry.path.toLowerCase() === 'dcim' ||
+              entry.path.toLowerCase() === 'pictures');
+          if (isCategoryRootFolder) {
+            continue;
+          }
           grouped[cat].push(entry);
         }
       }
@@ -441,19 +543,63 @@ export default function App() {
       if (savedSet.has(key)) grouped.saved.push(entry);
     }
 
-    grouped.recent = [...scannedFiles].sort(
-      (a, b) => (b.lastModifiedMs ?? 0) - (a.lastModifiedMs ?? 0)
-    );
+    const sortNodes = (list: FileEntry[]) =>
+      list.sort((a, b) => {
+        if (a.kind === 'folder' && b.kind !== 'folder') return -1;
+        if (a.kind !== 'folder' && b.kind === 'folder') return 1;
+        return a.name.localeCompare(b.name);
+      });
+
+    for (const cat of [
+      'apps',
+      'downloads',
+      'bluetooth',
+      'recordings',
+      'gallery',
+      'documents',
+      'liked',
+      'saved',
+    ] as const) {
+      sortNodes(grouped[cat]);
+    }
+
+    const recentEntryByKey = new Map<string, FileEntry>();
+    for (const entry of allEntries) {
+      if (entry.kind !== 'folder' && !entry.isInsideZip) {
+        recentEntryByKey.set(getFileUniqueKey(entry), entry);
+      }
+    }
+    const recentEntries: FileEntry[] = [];
+    const seenRecentKeys = new Set<string>();
+    for (const key of recentFileKeys) {
+      if (seenRecentKeys.has(key)) continue;
+      const found = recentEntryByKey.get(key);
+      if (found) {
+        recentEntries.push(found);
+        seenRecentKeys.add(key);
+      }
+    }
+    grouped.recent = recentEntries;
 
     return grouped;
-  }, [likedFileKeys, phoneTree, scannedFiles, savedFileKeys, sdTree]);
+  }, [likedFileKeys, phoneTree, recentFileKeys, savedFileKeys, scannedFiles, sdTree]);
 
   const currentFolder = folderStack[folderStack.length - 1] ?? null;
 
-  const activeItems =
-    activeSection === 'home' || activeSection === 'settings'
-      ? []
-      : currentFolder?.children ?? sectionItemsBySection[activeSection];
+  const activeItems = useMemo(() => {
+    if (activeSection === 'home' || activeSection === 'settings') {
+      return [];
+    }
+    const raw = currentFolder?.children ?? sectionItemsBySection[activeSection];
+    const seenIds = new Set<string>();
+    const unique: FileEntry[] = [];
+    for (const item of raw) {
+      if (seenIds.has(item.id)) continue;
+      seenIds.add(item.id);
+      unique.push(item);
+    }
+    return unique;
+  }, [activeSection, currentFolder, sectionItemsBySection]);
 
   const activeBrowserTitle = currentFolder
     ? currentFolder.name
@@ -462,6 +608,207 @@ export default function App() {
   const selectedFileKey = selectedFile ? getFileUniqueKey(selectedFile) : null;
   const isSelectedLiked = selectedFileKey ? likedFileKeys.includes(selectedFileKey) : false;
   const isSelectedSaved = selectedFileKey ? savedFileKeys.includes(selectedFileKey) : false;
+
+  const showNotice = (msg: string) => {
+    setStatusNotice(msg);
+  };
+
+  const handleOpenZip = async (entry: FileEntry) => {
+    recordRecentFile(entry);
+    setStatusNotice(t.zipLoading);
+    try {
+      const children = await loadZipArchiveTree(entry, language);
+      setStatusNotice(null);
+      setFolderStack((prev) => [
+        ...prev,
+        {
+          ...entry,
+          kind: 'folder',
+          isZipArchive: true,
+          children,
+        },
+      ]);
+      setSelectedFile(null);
+    } catch {
+      showNotice(t.zipOpenError);
+    }
+  };
+
+  const handleTapApk = async (entry: FileEntry) => {
+    recordRecentFile(entry);
+    try {
+      const res = await installApkOnDevice(entry);
+      if (res.status === 'needs_permission') {
+        showNotice(t.apkNeedsPermission);
+      } else if (res.status === 'unsupported') {
+        showNotice(t.apkUnsupportedWeb);
+        setSelectedFile(entry);
+      } else {
+        setSelectedFile(null);
+      }
+    } catch {
+      showNotice(t.operationFailed);
+    }
+  };
+
+  const handleTapAudio = async (entry: FileEntry) => {
+    recordRecentFile(entry);
+    try {
+      const res = await openWithSystemChooser(entry, t.sections.recordings, 'audio/*');
+      if (res.noAppFound) {
+        showNotice(t.noAppForAudio);
+        return;
+      }
+      if (res.unsupported) {
+        setSelectedFile(entry);
+      }
+    } catch {
+      showNotice(t.noAppForAudio);
+    }
+  };
+
+  const handleOpenWithApp = async (entry: FileEntry) => {
+    recordRecentFile(entry);
+    try {
+      const mime =
+        entry.kind === 'audio'
+          ? 'audio/*'
+          : entry.kind === 'video'
+          ? 'video/*'
+          : entry.kind === 'image'
+          ? 'image/*'
+          : entry.kind === 'pdf'
+          ? 'application/pdf'
+          : undefined;
+      const res = await openWithSystemChooser(entry, entry.name, mime);
+      if (res.noAppFound) {
+        showNotice(entry.kind === 'audio' ? t.noAppForAudio : t.noAppForFile);
+      } else if (res.unsupported) {
+        setSelectedFile(entry);
+      }
+    } catch {
+      showNotice(t.noAppForFile);
+    }
+  };
+
+  const getDefaultCreateParent = (): { path: string; uri?: string; isSd?: boolean } => {
+    if (currentFolder && !currentFolder.isZipArchive && !currentFolder.isInsideZip) {
+      return {
+        path: currentFolder.path,
+        uri: currentFolder.uri,
+        isSd: Boolean(
+          currentFolder.taggedSections?.includes('sd') &&
+            currentFolder.uri?.startsWith('file:///storage/') &&
+            !currentFolder.uri?.includes('/storage/emulated/')
+        ),
+      };
+    }
+
+    if (activeSection === 'sd') {
+      const firstSd = sdTree[0];
+      const mountName = firstSd?.path.split('/')[0];
+      return {
+        path: mountName || '',
+        uri: mountName ? `file:///storage/${mountName}` : undefined,
+        isSd: Boolean(mountName),
+      };
+    }
+
+    if (activeSection === 'downloads') return { path: 'Download' };
+    if (activeSection === 'bluetooth') return { path: 'Bluetooth' };
+    if (activeSection === 'documents') return { path: 'Documents' };
+    if (activeSection === 'recordings') return { path: 'Recordings' };
+    if (activeSection === 'gallery') return { path: 'DCIM' };
+    if (activeSection === 'apps') return { path: 'Download' };
+    return { path: '' };
+  };
+
+  const handleCreateFolder = async (folderName: string) => {
+    try {
+      const target = getDefaultCreateParent();
+      const sectionArg =
+        activeSection !== 'home' && activeSection !== 'settings' ? activeSection : undefined;
+      await createNewFolderOnDevice(target.path, folderName, target.uri, target.isSd, sectionArg);
+      await runStorageScan(true);
+    } catch {
+      showNotice(t.operationFailed);
+    }
+  };
+
+  const handleRenameEntry = async (entry: FileEntry, newName: string) => {
+    try {
+      await renameEntryOnDevice(entry, newName);
+      const scanRes = await runStorageScan(true);
+      if (entry.kind !== 'folder') {
+        removeRecentFile(entry);
+        const parts = entry.path.split('/').filter(Boolean);
+        parts.pop();
+        const newPath = parts.length > 0 ? `${parts.join('/')}/${newName.trim()}` : newName.trim();
+        const renamed = scanRes?.flatFiles.find((f) => f.path === newPath);
+        if (renamed) {
+          recordRecentFile(renamed);
+        }
+      }
+    } catch {
+      showNotice(t.operationFailed);
+    }
+  };
+
+  const handleDeleteEntries = async (entries: FileEntry[]) => {
+    try {
+      for (const entry of entries) {
+        await deleteEntryOnDevice(entry);
+        removeRecentFile(entry);
+      }
+      await runStorageScan(true);
+    } catch {
+      showNotice(t.operationFailed);
+    }
+  };
+
+  const handleExtractZip = async (entry: FileEntry, destPath: string, destUri?: string) => {
+    recordRecentFile(entry);
+    showNotice(t.extracting);
+    try {
+      const res = await extractZipArchive(entry, destPath, destUri);
+      await runStorageScan(true);
+      showNotice(t.extractSuccess(res.count));
+    } catch {
+      showNotice(t.operationFailed);
+    }
+  };
+
+  const handleTransferEntries = async (
+    entries: FileEntry[],
+    destPath: string,
+    destUri: string | undefined,
+    mode: 'move' | 'copy'
+  ) => {
+    try {
+      for (const entry of entries) {
+        await transferEntryToFolder(entry, destPath, destUri, mode);
+      }
+      const scanRes = await runStorageScan(true);
+      for (const entry of entries) {
+        if (entry.kind !== 'folder') {
+          if (mode === 'move') {
+            removeRecentFile(entry);
+          }
+          const expectedPath = destPath ? `${destPath}/${entry.name}` : entry.name;
+          const transferred = scanRes?.flatFiles.find(
+            (f) => f.path === expectedPath || (destUri && f.name === entry.name && f.uri?.startsWith(destUri.replace(/\/$/, '')))
+          );
+          if (transferred) {
+            recordRecentFile(transferred);
+          } else {
+            recordRecentFile(entry);
+          }
+        }
+      }
+    } catch {
+      showNotice(t.operationFailed);
+    }
+  };
 
   const handleCopyRuntimeError = async () => {
     if (!runtimeError) return;
@@ -498,7 +845,7 @@ export default function App() {
   return (
     <div
       style={{ touchAction: 'pan-y' }}
-      className="min-h-screen bg-[#f6f8fb] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col transition-colors duration-200"
+      className="fixed inset-0 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 flex flex-col overflow-hidden transition-colors duration-200"
     >
       {showSplash && <SplashScreen title={t.appTitle} fadingOut={splashFading} />}
       <TopBar
@@ -522,12 +869,14 @@ export default function App() {
         isRtl={isRtl}
         isOpen={isMenuOpen}
         activeSection={activeSection}
+        categoryOrder={categoryOrder}
+        hiddenCategoryIds={hiddenCategoryIds}
         onOpen={() => setIsMenuOpen(true)}
         onClose={() => setIsMenuOpen(false)}
         onSelectSection={handleSelectSection}
       />
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-[65px]">
+      <main className="flex-1 min-h-0 w-full pt-16 flex flex-col overflow-hidden">
         {activeSection === 'home' ? (
           <HomeView
             t={t}
@@ -553,8 +902,10 @@ export default function App() {
         ) : (
           <FilesBrowserView
             t={t}
+            isRtl={isRtl}
             activeSection={activeSection}
             isSubfolder={Boolean(currentFolder)}
+            currentFolder={currentFolder}
             sectionTitle={activeBrowserTitle}
             items={activeItems}
             layoutMode={layoutMode}
@@ -562,6 +913,10 @@ export default function App() {
             isScanning={isScanning}
             isSelectedLiked={isSelectedLiked}
             isSelectedSaved={isSelectedSaved}
+            phoneTree={phoneTree}
+            sdTree={sdTree}
+            statusNotice={statusNotice}
+            onDismissNotice={() => setStatusNotice(null)}
             onChangeLayout={setLayoutMode}
             onToggleLike={handleToggleLike}
             onToggleSave={handleToggleSave}
@@ -569,8 +924,21 @@ export default function App() {
               setFolderStack((prev) => [...prev, folder]);
               setSelectedFile(null);
             }}
-            onSelectFile={(file) => setSelectedFile(file)}
+            onSelectFile={(file) => {
+              recordRecentFile(file);
+              setSelectedFile(file);
+            }}
+            onTouchFile={recordRecentFile}
             onCloseFileModal={() => setSelectedFile(null)}
+            onOpenZip={handleOpenZip}
+            onTapApk={handleTapApk}
+            onTapAudio={handleTapAudio}
+            onOpenWithApp={handleOpenWithApp}
+            onCreateFolder={handleCreateFolder}
+            onRenameEntry={handleRenameEntry}
+            onDeleteEntries={handleDeleteEntries}
+            onExtractZip={handleExtractZip}
+            onTransferEntries={handleTransferEntries}
           />
         )}
       </main>

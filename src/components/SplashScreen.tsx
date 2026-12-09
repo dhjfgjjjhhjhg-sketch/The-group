@@ -7,7 +7,7 @@ export function SplashScreen({ title, fadingOut }: SplashScreenProps) {
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 z-50 bg-[#f6f8fb] dark:bg-slate-950 flex flex-col items-center justify-center transition-opacity duration-300 ${
+      className={`fixed inset-0 z-50 bg-white dark:bg-slate-900 flex flex-col items-center justify-center transition-opacity duration-300 ${
         fadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >

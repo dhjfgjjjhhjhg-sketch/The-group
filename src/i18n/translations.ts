@@ -51,6 +51,45 @@ export interface Translations {
   shareApp: string;
   shareAppText: string;
   linkCopied: string;
+  addFolder: string;
+  editAction: string;
+  renameAction: string;
+  deleteAction: string;
+  extractAction: string;
+  extractToFolder: string;
+  extractHere: string;
+  extracting: string;
+  extractSuccess: (count: number) => string;
+  newFolderTitle: string;
+  folderNamePlaceholder: string;
+  createAction: string;
+  renameTitle: string;
+  saveRename: string;
+  deleteTitle: string;
+  deleteConfirmMessage: (name: string) => string;
+  editActionsTitle: string;
+  moveToFolder: string;
+  copyToFolder: string;
+  openWithApp: string;
+  chooseTargetFolder: string;
+  phoneRootFolder: string;
+  sdRootFolder: string;
+  extractIntoThisFolder: string;
+  moveHere: string;
+  copyHere: string;
+  noAppForAudio: string;
+  noAppForFile: string;
+  apkNeedsPermission: string;
+  apkUnsupportedWeb: string;
+  zipLoading: string;
+  zipOpenError: string;
+  operationFailed: string;
+  selectedPrefix: string;
+  selectAll: string;
+  deselectAll: string;
+  formatSelectedCount: (count: number) => string;
+  deleteConfirmMultiple: (count: number) => string;
+  cancel: string;
 }
 
 export const LANGUAGE_OPTIONS: { id: LanguageOption; label: string; dir: 'rtl' | 'ltr' }[] = [
@@ -136,6 +175,45 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     shareApp: 'שיתוף אפליקציה',
     shareAppText: 'הורידו ונסו את אפליקציית הקבצים שלי:',
     linkCopied: 'הקישור הועתק לשיתוף',
+    addFolder: 'פלוס',
+    editAction: 'עריכה',
+    renameAction: 'שינוי שם',
+    deleteAction: 'הסרה',
+    extractAction: 'חילוץ',
+    extractToFolder: 'חלץ לתיקייה אחרת',
+    extractHere: 'חלץ לכאן',
+    extracting: 'מחלץ קבצים...',
+    extractSuccess: (count) => `חולצו ${count} פריטים בהצלחה`,
+    newFolderTitle: 'תיקייה חדשה',
+    folderNamePlaceholder: 'שם התיקייה',
+    createAction: 'צור',
+    renameTitle: 'שינוי שם',
+    saveRename: 'שמור',
+    deleteTitle: 'הסרת פריט',
+    deleteConfirmMessage: (name) => `האם למחוק את "${name}"?`,
+    editActionsTitle: 'עריכה ואפשרויות',
+    moveToFolder: 'העבר לתיקייה אחרת',
+    copyToFolder: 'העתק לתיקייה אחרת',
+    openWithApp: 'פתח באמצעות אפליקציה...',
+    chooseTargetFolder: 'בחר תיקיית יעד',
+    phoneRootFolder: 'אחסון טלפון (ראשי)',
+    sdRootFolder: 'כרטיס חיצוני (ראשי)',
+    extractIntoThisFolder: 'חלץ לכאן',
+    moveHere: 'העבר לכאן',
+    copyHere: 'העתק לכאן',
+    noAppForAudio: 'אין אפליקציה מותקנת בטלפון להשמעת קובץ שמע זה.',
+    noAppForFile: 'אין אפליקציה מותקנת במכשיר המתאימה לפתיחת קובץ זה.',
+    apkNeedsPermission: 'נא לאשר התקנת אפליקציות ממקור זה בהגדרות המכשיר, ולאחר מכן לחץ שוב על קובץ ה-APK.',
+    apkUnsupportedWeb: 'התקנת קובץ APK זמינה באפליקציית האנדרואיד במכשיר.',
+    zipLoading: 'פותח קובץ ZIP...',
+    zipOpenError: 'לא ניתן לפתוח את קובץ הארכיון.',
+    operationFailed: 'הפעולה נכשלה. בדוק הרשאות אחסון.',
+    selectedPrefix: 'נבחר:',
+    selectAll: 'בחר הכל',
+    deselectAll: 'בטל בחירה',
+    formatSelectedCount: (count) => `${count} נבחרו`,
+    deleteConfirmMultiple: (count) => `האם למחוק ${count} פריטים?`,
+    cancel: 'ביטול',
   },
   ar: {
     appTitle: 'ملفاتي',
@@ -212,6 +290,45 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     shareApp: 'مشاركة التطبيق',
     shareAppText: 'جرّب تطبيق ملفاتي:',
     linkCopied: 'تم نسخ الرابط للمشاركة',
+    addFolder: 'إضافة',
+    editAction: 'تعديل',
+    renameAction: 'إعادة تسمية',
+    deleteAction: 'إزالة',
+    extractAction: 'استخراج',
+    extractToFolder: 'استخراج إلى مجلد آخر',
+    extractHere: 'استخراج هنا',
+    extracting: 'جارٍ استخراج الملفات...',
+    extractSuccess: (count) => `تم استخراج ${count} عناصر بنجاح`,
+    newFolderTitle: 'مجلد جديد',
+    folderNamePlaceholder: 'اسم المجلد',
+    createAction: 'إنشاء',
+    renameTitle: 'إعادة تسمية',
+    saveRename: 'حفظ',
+    deleteTitle: 'حذف العنصر',
+    deleteConfirmMessage: (name) => `هل تريد حذف "${name}"؟`,
+    editActionsTitle: 'تعديل وخيارات',
+    moveToFolder: 'نقل إلى مجلد آخر',
+    copyToFolder: 'نسخ إلى مجلد آخر',
+    openWithApp: 'فتح باستخدام تطبيق...',
+    chooseTargetFolder: 'اختر مجلد الوجهة',
+    phoneRootFolder: 'تخزين الهاتف (الرئيسي)',
+    sdRootFolder: 'بطاقة خارجية (الرئيسي)',
+    extractIntoThisFolder: 'استخراج إلى هنا',
+    moveHere: 'نقل إلى هنا',
+    copyHere: 'نسخ إلى هنا',
+    noAppForAudio: 'لا يوجد تطبيق مثبت على الهاتف لتشغيل هذا الملف الصوتي.',
+    noAppForFile: 'لا يوجد تطبيق مثبت على الجهاز لفتح هذا الملف.',
+    apkNeedsPermission: 'يرجى السماح بتثبيت التطبيقات من هذا المصدر في الإعدادات ثم الضغط مرة أخرى على APK.',
+    apkUnsupportedWeb: 'تثبيت ملفات APK متاح في تطبيق أندرويد على الهاتف.',
+    zipLoading: 'جارٍ فتح ملف ZIP...',
+    zipOpenError: 'تعذّر فتح الأرشيف المضغوط.',
+    operationFailed: 'فشلت العملية. تحقق من أذونات التخزين.',
+    selectedPrefix: 'المحدد:',
+    selectAll: 'تحديد الكل',
+    deselectAll: 'إلغاء التحديد',
+    formatSelectedCount: (count) => `تم تحديد ${count}`,
+    deleteConfirmMultiple: (count) => `هل تريد حذف ${count} عناصر؟`,
+    cancel: 'إلغاء',
   },
   ru: {
     appTitle: 'Мои файлы',
@@ -294,6 +411,45 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     shareApp: 'Поделиться приложением',
     shareAppText: 'Попробуйте приложение «Мои файлы»:',
     linkCopied: 'Ссылка скопирована',
+    addFolder: 'Добавить',
+    editAction: 'Изменить',
+    renameAction: 'Переименовать',
+    deleteAction: 'Удалить',
+    extractAction: 'Извлечь',
+    extractToFolder: 'Извлечь в другую папку',
+    extractHere: 'Извлечь сюда',
+    extracting: 'Извлечение файлов...',
+    extractSuccess: (count) => `Извлечено элементов: ${count}`,
+    newFolderTitle: 'Новая папка',
+    folderNamePlaceholder: 'Имя папки',
+    createAction: 'Создать',
+    renameTitle: 'Переименование',
+    saveRename: 'Сохранить',
+    deleteTitle: 'Удаление',
+    deleteConfirmMessage: (name) => `Удалить «${name}»?`,
+    editActionsTitle: 'Действия с файлом',
+    moveToFolder: 'Переместить в папку',
+    copyToFolder: 'Копировать в папку',
+    openWithApp: 'Открыть с помощью...',
+    chooseTargetFolder: 'Выберите папку',
+    phoneRootFolder: 'Память телефона (корень)',
+    sdRootFolder: 'SD-карта (корень)',
+    extractIntoThisFolder: 'Извлечь сюда',
+    moveHere: 'Переместить сюда',
+    copyHere: 'Копировать сюда',
+    noAppForAudio: 'На устройстве нет установленного приложения для воспроизведения аудио.',
+    noAppForFile: 'На устройстве нет приложения для открытия этого файла.',
+    apkNeedsPermission: 'Разрешите установку из этого источника в настройках и снова нажмите на APK.',
+    apkUnsupportedWeb: 'Установка APK доступна в Android-приложении на телефоне.',
+    zipLoading: 'Открытие архива ZIP...',
+    zipOpenError: 'Не удалось открыть архив.',
+    operationFailed: 'Ошибка операции. Проверьте разрешения хранилища.',
+    selectedPrefix: 'Выбрано:',
+    selectAll: 'Выбрать все',
+    deselectAll: 'Снять выбор',
+    formatSelectedCount: (count) => `Выбрано: ${count}`,
+    deleteConfirmMultiple: (count) => `Удалить выбранные элементы (${count})?`,
+    cancel: 'Отмена',
   },
   en: {
     appTitle: 'My Files',
@@ -370,5 +526,44 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     shareApp: 'Share app',
     shareAppText: 'Check out the My Files app:',
     linkCopied: 'Link copied to share',
+    addFolder: 'Add',
+    editAction: 'Edit',
+    renameAction: 'Rename',
+    deleteAction: 'Remove',
+    extractAction: 'Extract',
+    extractToFolder: 'Extract to folder',
+    extractHere: 'Extract here',
+    extracting: 'Extracting files...',
+    extractSuccess: (count) => `Extracted ${count} items`,
+    newFolderTitle: 'New folder',
+    folderNamePlaceholder: 'Folder name',
+    createAction: 'Create',
+    renameTitle: 'Rename',
+    saveRename: 'Save',
+    deleteTitle: 'Remove item',
+    deleteConfirmMessage: (name) => `Delete "${name}"?`,
+    editActionsTitle: 'Edit & actions',
+    moveToFolder: 'Move to folder',
+    copyToFolder: 'Copy to folder',
+    openWithApp: 'Open with app...',
+    chooseTargetFolder: 'Choose destination folder',
+    phoneRootFolder: 'Phone storage (root)',
+    sdRootFolder: 'SD card (root)',
+    extractIntoThisFolder: 'Extract here',
+    moveHere: 'Move here',
+    copyHere: 'Copy here',
+    noAppForAudio: 'No app is installed on your phone to play this audio file.',
+    noAppForFile: 'No app is installed on your device to open this file.',
+    apkNeedsPermission: 'Please allow installing apps from this source in settings, then tap the APK file again.',
+    apkUnsupportedWeb: 'APK installation is supported inside the Android app on your phone.',
+    zipLoading: 'Opening ZIP archive...',
+    zipOpenError: 'Unable to open archive.',
+    operationFailed: 'Action failed. Please check storage permissions.',
+    selectedPrefix: 'Selected:',
+    selectAll: 'Select all',
+    deselectAll: 'Deselect all',
+    formatSelectedCount: (count) => `${count} selected`,
+    deleteConfirmMultiple: (count) => `Delete ${count} items?`,
+    cancel: 'Cancel',
   },
 };
