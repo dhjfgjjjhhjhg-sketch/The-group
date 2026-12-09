@@ -164,6 +164,8 @@ export default function App() {
   const [phoneTree, setPhoneTree] = useState<FileEntry[]>([]);
   const [sdTree, setSdTree] = useState<FileEntry[]>([]);
   const [isScanning, setIsScanning] = useState(false);
+  const [runtimeError, setRuntimeError] = useState<string | null>(null);
+  const [errorCopied, setErrorCopied] = useState(false);
   const [likedFileKeys, setLikedFileKeys] = useState<string[]>(() =>
     readStoredStringArray('myfiles_liked_keys')
   );
@@ -193,6 +195,14 @@ export default function App() {
         setScannedFiles(result.flatFiles);
         setPhoneTree(result.phoneTree);
         setSdTree(result.sdTree);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        const msg =
+          error instanceof Error
+            ? `${error.name}: ${error.message}\n${error.stack ?? ''}`
+            : String(error);
+        setRuntimeError(msg);
       })
       .finally(() => {
         if (!cancelled) {
@@ -418,6 +428,38 @@ export default function App() {
   const isSelectedLiked = selectedFileKey ? likedFileKeys.includes(selectedFileKey) : false;
   const isSelectedSaved = selectedFileKey ? savedFileKeys.includes(selectedFileKey) : false;
 
+  const handleCopyRuntimeError = async () => {
+    if (!runtimeError) return;
+    let copied = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(runtimeError);
+        copied = true;
+      }
+    } catch {
+      // fallback below
+    }
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = runtimeError;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        ta.remove();
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      setErrorCopied(true);
+      window.setTimeout(() => setErrorCopied(false), 2500);
+    }
+  };
+
   return (
     <div
       style={{ touchAction: 'pan-y' }}
@@ -497,6 +539,36 @@ export default function App() {
           />
         )}
       </main>
+
+      {runtimeError && (
+        <div className="fixed bottom-4 inset-x-4 z-50 max-w-md mx-auto bg-white dark:bg-slate-900 border border-red-200 dark:border-red-800 rounded-2xl shadow-xl p-4 space-y-2.5">
+          <p className="text-xs font-semibold text-red-600 dark:text-red-400">
+            אירעה שגיאה בסריקת הקבצים:
+          </p>
+          <pre
+            dir="ltr"
+            className="max-h-24 overflow-auto rounded-lg bg-slate-100 dark:bg-slate-800 p-2 text-[11px] text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-all font-mono"
+          >
+            {runtimeError}
+          </pre>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={handleCopyRuntimeError}
+              className="flex-1 min-h-[40px] px-3 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold cursor-pointer"
+            >
+              {errorCopied ? 'השגיאה הועתקה!' : 'העתק שגיאה'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRuntimeError(null)}
+              className="min-h-[40px] px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium cursor-pointer"
+            >
+              {t.close}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

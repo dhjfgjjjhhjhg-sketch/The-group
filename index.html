@@ -6,13 +6,13 @@
     <title>הקבצים שלי</title>
     <meta name="description" content="מנהל קבצים נקי ונוח לצפייה באחסון הטלפון, כרטיס חיצוני, אפליקציות, הורדות ושיתוף בלוטוס." />
     <meta name="theme-color" content="#2563eb" />
-    <link rel="icon" type="image/svg+xml" href="/app-icon.svg" />
-    <link rel="alternate icon" type="image/jpeg" href="/app-icon.jpg" />
-    <link rel="apple-touch-icon" href="/app-icon.jpg" />
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./app-icon.svg" />
+    <link rel="alternate icon" type="image/jpeg" href="./app-icon.jpg" />
+    <link rel="apple-touch-icon" href="./app-icon.jpg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <meta property="og:title" content="הקבצים שלי" />
     <meta property="og:description" content="מנהל קבצים נקי ונוח לצפייה באחסון הטלפון, כרטיס חיצוני, אפליקציות, הורדות ושיתוף בלוטוס." />
-    <meta property="og:image" content="/home-screen.jpg" />
+    <meta property="og:image" content="./home-screen.jpg" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -24,7 +24,150 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      (function () {
+        var errors = [];
+        var shown = false;
+
+        function formatNow() {
+          return new Date().toISOString();
+        }
+
+        function copyText(text, btn) {
+          function markCopied() {
+            if (btn) btn.textContent = 'השגיאה הועתקה!';
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(markCopied).catch(fallbackCopy);
+          } else {
+            fallbackCopy();
+          }
+          function fallbackCopy() {
+            try {
+              var ta = document.createElement('textarea');
+              ta.value = text;
+              ta.setAttribute('readonly', '');
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              ta.remove();
+              markCopied();
+            } catch (e) {}
+          }
+        }
+
+        function showErrorBox(reason) {
+          if (reason && errors.indexOf(reason) === -1) {
+            errors.push(reason);
+          }
+          var text = [
+            errors.join('\n---\n'),
+            'URL: ' + window.location.href,
+            'Time: ' + formatNow(),
+            'UserAgent: ' + navigator.userAgent,
+          ].filter(Boolean).join('\n\n');
+
+          var existing = document.getElementById('__app_error_overlay');
+          if (existing) {
+            var preEl = existing.querySelector('pre');
+            if (preEl) preEl.textContent = text;
+            return;
+          }
+
+          shown = true;
+          var overlay = document.createElement('div');
+          overlay.id = '__app_error_overlay';
+          overlay.setAttribute('dir', 'rtl');
+          overlay.style.cssText =
+            'position:fixed;inset:0;z-index:2147483647;background:#f6f8fb;color:#0f172a;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,-apple-system,sans-serif;';
+
+          var card = document.createElement('div');
+          card.style.cssText =
+            'width:100%;max-width:440px;background:#fff;border:1px solid #fecaca;border-radius:16px;padding:20px;box-shadow:0 10px 30px rgba(15,23,42,0.12);';
+
+          var title = document.createElement('h2');
+          title.textContent = 'זוהתה שגיאה בטעינת האפליקציה';
+          title.style.cssText = 'margin:0 0 8px 0;font-size:18px;font-weight:700;color:#dc2626;';
+
+          var desc = document.createElement('p');
+          desc.textContent = 'לחץ על הכפתור כדי להעתיק את השגיאה ולשלוח לבדיקה:';
+          desc.style.cssText = 'margin:0 0 12px 0;font-size:14px;color:#475569;';
+
+          var pre = document.createElement('pre');
+          pre.setAttribute('dir', 'ltr');
+          pre.textContent = text;
+          pre.style.cssText =
+            'margin:0 0 14px 0;max-height:220px;overflow:auto;background:#f1f5f9;color:#0f172a;padding:12px;border-radius:10px;font-size:12px;white-space:pre-wrap;word-break:break-all;';
+
+          var actions = document.createElement('div');
+          actions.style.cssText = 'display:flex;gap:8px;';
+
+          var copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.textContent = 'העתק שגיאה';
+          copyBtn.style.cssText =
+            'flex:1;min-height:44px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-size:14px;font-weight:600;padding:10px 14px;cursor:pointer;';
+          copyBtn.onclick = function () {
+            copyText(pre.textContent || text, copyBtn);
+          };
+
+          var closeBtn = document.createElement('button');
+          closeBtn.type = 'button';
+          closeBtn.textContent = 'סגור';
+          closeBtn.style.cssText =
+            'min-height:44px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f172a;font-size:14px;font-weight:500;padding:10px 14px;cursor:pointer;';
+          closeBtn.onclick = function () {
+            overlay.remove();
+          };
+
+          actions.appendChild(copyBtn);
+          actions.appendChild(closeBtn);
+          card.appendChild(title);
+          card.appendChild(desc);
+          card.appendChild(pre);
+          card.appendChild(actions);
+          overlay.appendChild(card);
+          document.body.appendChild(overlay);
+        }
+
+        window.addEventListener(
+          'error',
+          function (event) {
+            var target = event && event.target;
+            if (target && target !== window && (target.src || target.href)) {
+              showErrorBox('Resource failed to load: ' + (target.src || target.href));
+              return;
+            }
+            var msg =
+              (event && event.message ? event.message : 'Unknown error') +
+              (event && event.filename ? ' (' + event.filename + ':' + event.lineno + ':' + event.colno + ')' : '') +
+              (event && event.error && event.error.stack ? '\n' + event.error.stack : '');
+            showErrorBox(msg);
+          },
+          true
+        );
+
+        window.addEventListener('unhandledrejection', function (event) {
+          var reason = event && event.reason;
+          var msg =
+            reason && reason.stack
+              ? reason.stack
+              : reason && reason.message
+              ? reason.message
+              : String(reason || 'Unhandled promise rejection');
+          showErrorBox('Promise rejection: ' + msg);
+        });
+
+        window.setTimeout(function () {
+          var root = document.getElementById('root');
+          if (!shown && (!root || root.childElementCount === 0)) {
+            showErrorBox('Blank root screen: React app did not mount within 3500ms');
+          }
+        }, 3500);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

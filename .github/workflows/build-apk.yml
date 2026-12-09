@@ -34,8 +34,10 @@ jobs:
           npm install --legacy-peer-deps @capacitor/core@^6.2.0 @capacitor/cli@^6.2.0 @capacitor/android@^6.2.0 @capacitor/filesystem@^6.0.0
           npx --no-install cap add android
 
-      - name: Configure Android permissions and app icon
+      - name: Configure Android permissions and blue folder app icon
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq librsvg2-bin imagemagick
           node << 'EOF'
           const fs = require('node:fs');
           const manifestPath = 'android/app/src/main/AndroidManifest.xml';
@@ -61,16 +63,19 @@ jobs:
           }
           fs.writeFileSync(manifestPath, xml, 'utf8');
           EOF
-          if command -v convert >/dev/null 2>&1 && [ -f public/app-icon.jpg ]; then
-            rm -rf android/app/src/main/res/mipmap-anydpi-v26
-            for pair in "mipmap-mdpi:48" "mipmap-hdpi:72" "mipmap-xhdpi:96" "mipmap-xxhdpi:144" "mipmap-xxxhdpi:192"; do
-              folder="${pair%%:*}"
-              size="${pair##*:}"
-              mkdir -p "android/app/src/main/res/$folder"
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for pair in "mipmap-mdpi:48" "mipmap-hdpi:72" "mipmap-xhdpi:96" "mipmap-xxhdpi:144" "mipmap-xxxhdpi:192"; do
+            folder="${pair%%:*}"
+            size="${pair##*:}"
+            mkdir -p "android/app/src/main/res/$folder"
+            if [ -f public/app-icon.svg ] && command -v rsvg-convert >/dev/null 2>&1; then
+              rsvg-convert -w "$size" -h "$size" public/app-icon.svg -o "android/app/src/main/res/$folder/ic_launcher.png"
+              cp "android/app/src/main/res/$folder/ic_launcher.png" "android/app/src/main/res/$folder/ic_launcher_round.png"
+            elif [ -f public/app-icon.jpg ] && command -v convert >/dev/null 2>&1; then
               convert public/app-icon.jpg -resize "${size}x${size}" "android/app/src/main/res/$folder/ic_launcher.png"
               convert public/app-icon.jpg -resize "${size}x${size}" "android/app/src/main/res/$folder/ic_launcher_round.png"
-            done
-          fi
+            fi
+          done
 
       - name: Sync Capacitor and build Debug APK
         run: |
