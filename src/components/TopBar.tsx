@@ -110,7 +110,7 @@ export function TopBar({
               aria-label={t.options}
               aria-haspopup="menu"
               aria-expanded={isOptionsOpen}
-              className="icon-btn w-11 h-11 -ms-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-blue-600"
+              className="icon-btn w-11 h-11 -ml-2 dir-rtl:ml-0 dir-rtl:-mr-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
             >
               <MoreVertical className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -119,7 +119,7 @@ export function TopBar({
               type="button"
               onClick={onBack}
               aria-label={t.back}
-              className="icon-btn w-11 h-11 -ms-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-blue-600"
+              className="icon-btn w-11 h-11 -ml-2 dir-rtl:ml-0 dir-rtl:-mr-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
             >
               {isRtl ? (
                 <ArrowRight className="w-5 h-5" aria-hidden="true" />
@@ -139,7 +139,7 @@ export function TopBar({
             <button
               type="button"
               onClick={isEditMode ? onExitEditMode : onExitReorderMode}
-              className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-medium hover:bg-blue-700 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600"
+              className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-medium hover:bg-blue-700 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
             >
               {t.done}
             </button>
@@ -149,7 +149,7 @@ export function TopBar({
             type="button"
             onClick={onOpenMenu}
             aria-label={t.openMenu}
-            className="icon-btn w-11 h-11 -me-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-blue-600"
+            className="icon-btn w-11 h-11 -mr-2 dir-rtl:mr-0 dir-rtl:-ml-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
           >
             <Menu className="w-6 h-6" aria-hidden="true" />
           </button>
@@ -161,13 +161,13 @@ export function TopBar({
             role="menu"
             aria-label={t.options}
             style={{ touchAction: 'manipulation' }}
-            className="absolute top-0 start-0 z-50 min-w-[180px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-none shadow-xl shadow-slate-900/12 py-1"
+            className="absolute top-0 left-0 dir-rtl:left-auto dir-rtl:right-0 z-50 min-w-[180px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-none shadow-xl shadow-slate-900/10 py-1"
           >
             <button
               type="button"
               role="menuitem"
               onClick={() => handleMenuAction(onOpenSettings)}
-              className="w-full min-h-[46px] px-4 rounded-none flex items-center gap-3 text-start text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600"
+              className="w-full min-h-[46px] px-4 rounded-none flex items-center gap-3 text-left dir-rtl:text-right text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
             >
               <Settings className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t.settings}</span>
@@ -177,7 +177,7 @@ export function TopBar({
               type="button"
               role="menuitem"
               onClick={() => handleMenuAction(onEnterEditMode)}
-              className="w-full min-h-[46px] px-4 rounded-none flex items-center gap-3 text-start text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600"
+              className="w-full min-h-[46px] px-4 rounded-none flex items-center gap-3 text-left dir-rtl:text-right text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
             >
               <Pencil className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t.edit}</span>
@@ -187,7 +187,7 @@ export function TopBar({
               type="button"
               role="menuitem"
               onClick={() => handleMenuAction(onEnterReorderMode)}
-              className="w-full min-h-[46px] px-4 rounded-none flex items-center gap-3 text-start text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600"
+              className="w-full min-h-[46px] px-4 rounded-none flex items-center gap-3 text-left dir-rtl:text-right text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
             >
               <ArrowUpDown className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t.reorder}</span>

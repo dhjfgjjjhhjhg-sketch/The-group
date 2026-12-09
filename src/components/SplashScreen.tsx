@@ -47,7 +47,7 @@ export function SplashScreen({ title, fadingOut }: SplashScreenProps) {
         </svg>
 
         {/* Transparent circle badge with spinning circular arrow on bottom-left corner */}
-        <div className="absolute -bottom-2 -left-1.5 w-11 h-11 rounded-full bg-white/40 dark:bg-slate-900/45 backdrop-blur-xs border border-slate-300/60 dark:border-slate-600/50 shadow-sm flex items-center justify-center">
+        <div className="absolute -bottom-2 -left-1.5 w-11 h-11 rounded-full bg-white/40 dark:bg-slate-900/45 backdrop-blur-[2px] border border-slate-300/60 dark:border-slate-600/50 shadow-sm flex items-center justify-center">
           <svg
             viewBox="0 0 40 40"
             className="w-7 h-7 animate-spin text-blue-700 dark:text-sky-400"
