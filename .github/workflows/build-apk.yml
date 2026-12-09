@@ -222,12 +222,17 @@ jobs:
 
           const nativeFilePluginJava = `package ${pkgName};
 
+          import android.app.usage.StorageStatsManager;
+          import android.content.Context;
           import android.content.Intent;
           import android.content.pm.PackageManager;
           import android.content.pm.ResolveInfo;
           import android.net.Uri;
           import android.os.Build;
           import android.os.Environment;
+          import android.os.StatFs;
+          import android.os.storage.StorageManager;
+          import android.os.storage.StorageVolume;
           import android.provider.Settings;
           import android.webkit.MimeTypeMap;
           import androidx.core.content.FileProvider;
@@ -619,6 +624,122 @@ jobs:
                       }
                   }
                   return fileOrDirectory.delete();
+              }
+
+              @PluginMethod
+              public void getStorageStats(PluginCall call) {
+                  try {
+                      JSObject result = new JSObject();
+                      File phoneDir = Environment.getExternalStorageDirectory();
+
+                      long phoneTotal = 0L;
+                      long phoneUsed = 0L;
+                      long phoneAvail = 0L;
+
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          try {
+                              StorageStatsManager ssm = (StorageStatsManager) getContext().getSystemService(Context.STORAGE_STATS_SERVICE);
+                              if (ssm != null) {
+                                  phoneTotal = ssm.getTotalBytes(StorageManager.UUID_DEFAULT);
+                                  phoneAvail = ssm.getFreeBytes(StorageManager.UUID_DEFAULT);
+                                  phoneUsed = Math.max(0L, phoneTotal - phoneAvail);
+                              }
+                          } catch (Exception ignored) {
+                          }
+                      }
+
+                      if (phoneTotal <= 0L && phoneDir != null && phoneDir.exists()) {
+                          StatFs phoneStat = new StatFs(phoneDir.getAbsolutePath());
+                          phoneTotal = phoneStat.getTotalBytes();
+                          phoneAvail = phoneStat.getAvailableBytes();
+                          phoneUsed = Math.max(0L, phoneTotal - phoneAvail);
+                      }
+
+                      if (phoneTotal > 0L) {
+                          JSObject phoneObj = new JSObject();
+                          phoneObj.put("totalBytes", phoneTotal);
+                          phoneObj.put("usedBytes", phoneUsed);
+                          phoneObj.put("availableBytes", phoneAvail);
+                          result.put("phone", phoneObj);
+                      }
+
+                      File sdRoot = null;
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                          try {
+                              StorageManager sm = (StorageManager) getContext().getSystemService(Context.STORAGE_SERVICE);
+                              if (sm != null) {
+                                  for (StorageVolume vol : sm.getStorageVolumes()) {
+                                      if (vol != null && vol.isRemovable() && !vol.isPrimary() && Environment.MEDIA_MOUNTED.equals(vol.getState())) {
+                                          File dir = vol.getDirectory();
+                                          if (dir != null && dir.exists()) {
+                                              sdRoot = dir;
+                                              break;
+                                          }
+                                      }
+                                  }
+                              }
+                          } catch (Exception ignored) {
+                          }
+                      }
+
+                      if (sdRoot == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                          File[] extDirs = getContext().getExternalFilesDirs(null);
+                          if (extDirs != null && extDirs.length > 1) {
+                              for (int i = 1; i < extDirs.length; i++) {
+                                  File ext = extDirs[i];
+                                  if (ext == null) continue;
+                                  String p = ext.getAbsolutePath();
+                                  int idx = p.indexOf("/Android/");
+                                  File candidate = idx > 0 ? new File(p.substring(0, idx)) : ext;
+                                  if (candidate.exists()
+                                      && Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(candidate))
+                                      && (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP || !Environment.isExternalStorageEmulated(candidate))) {
+                                      sdRoot = candidate;
+                                      break;
+                                  }
+                              }
+                          }
+                      }
+
+                      if (sdRoot == null) {
+                          File storageDir = new File("/storage");
+                          File[] mounts = storageDir.listFiles();
+                          if (mounts != null) {
+                              for (File m : mounts) {
+                                  String name = m.getName();
+                                  if (m.isDirectory() && !"emulated".equals(name) && !"self".equals(name) && !name.startsWith(".")) {
+                                      if (Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(m))
+                                          && (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP || !Environment.isExternalStorageEmulated(m))) {
+                                          sdRoot = m;
+                                          break;
+                                      }
+                                  }
+                              }
+                          }
+                      }
+
+                      if (sdRoot != null && sdRoot.exists()) {
+                          String phoneCanonical = phoneDir != null ? phoneDir.getCanonicalPath() : "";
+                          String sdCanonical = sdRoot.getCanonicalPath();
+                          if (!sdCanonical.equals(phoneCanonical)) {
+                              StatFs sdStat = new StatFs(sdRoot.getAbsolutePath());
+                              long total = sdStat.getTotalBytes();
+                              long available = sdStat.getAvailableBytes();
+                              long used = Math.max(0L, total - available);
+                              if (total > 0L) {
+                                  JSObject sdObj = new JSObject();
+                                  sdObj.put("totalBytes", total);
+                                  sdObj.put("usedBytes", used);
+                                  sdObj.put("availableBytes", available);
+                                  result.put("sd", sdObj);
+                              }
+                          }
+                      }
+
+                      call.resolve(result);
+                  } catch (Exception e) {
+                      call.reject("Failed to read storage stats: " + e.getMessage());
+                  }
               }
           }
           `;

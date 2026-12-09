@@ -90,6 +90,13 @@ export interface Translations {
   formatSelectedCount: (count: number) => string;
   deleteConfirmMultiple: (count: number) => string;
   cancel: string;
+  cleanAction: string;
+  cleanFolderTitle: string;
+  cleanJunkAction: (count: number) => string;
+  cleanEmptyAllAction: (count: number) => string;
+  cleanNothingFound: string;
+  cleanWarningAll: string;
+  formatStorageUsage: (used: string, total: string) => string;
 }
 
 export const LANGUAGE_OPTIONS: { id: LanguageOption; label: string; dir: 'rtl' | 'ltr' }[] = [
@@ -214,6 +221,13 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     formatSelectedCount: (count) => `${count} נבחרו`,
     deleteConfirmMultiple: (count) => `האם למחוק ${count} פריטים?`,
     cancel: 'ביטול',
+    cleanAction: 'ניקוי',
+    cleanFolderTitle: 'ניקוי תיקייה',
+    cleanJunkAction: (count) => `נקה תיקיות ריקות וקבצים זמניים (${count})`,
+    cleanEmptyAllAction: (count) => `נקה את כל הפריטים בתיקייה (${count})`,
+    cleanNothingFound: 'לא נמצאו תיקיות ריקות או קבצים זמניים.',
+    cleanWarningAll: 'אפשר לנקות רק פריטים מיותרים, או לרוקן את כל הפריטים שבתיקייה זו.',
+    formatStorageUsage: (used, total) => `${used} בשימוש מתוך ${total}`,
   },
   ar: {
     appTitle: 'ملفاتي',
@@ -329,6 +343,13 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     formatSelectedCount: (count) => `تم تحديد ${count}`,
     deleteConfirmMultiple: (count) => `هل تريد حذف ${count} عناصر؟`,
     cancel: 'إلغاء',
+    cleanAction: 'تنظيف',
+    cleanFolderTitle: 'تنظيف المجلد',
+    cleanJunkAction: (count) => `تنظيف المجلدات الفارغة والملفات المؤقتة (${count})`,
+    cleanEmptyAllAction: (count) => `مسح جميع العناصر في المجلد (${count})`,
+    cleanNothingFound: 'لم يتم العثور على مجلدات فارغة أو ملفات مؤقتة.',
+    cleanWarningAll: 'يمكنك تنظيف العناصر غير الضرورية فقط أو إفراغ هذا المجلد بالكامل.',
+    formatStorageUsage: (used, total) => `${used} مستخدم من أصل ${total}`,
   },
   ru: {
     appTitle: 'Мои файлы',
@@ -450,6 +471,13 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     formatSelectedCount: (count) => `Выбрано: ${count}`,
     deleteConfirmMultiple: (count) => `Удалить выбранные элементы (${count})?`,
     cancel: 'Отмена',
+    cleanAction: 'Очистка',
+    cleanFolderTitle: 'Очистка папки',
+    cleanJunkAction: (count) => `Удалить пустые папки и временные файлы (${count})`,
+    cleanEmptyAllAction: (count) => `Очистить все элементы в папке (${count})`,
+    cleanNothingFound: 'Пустые папки и временные файлы не найдены.',
+    cleanWarningAll: 'Можно очистить только пустые папки и временные файлы или всю папку.',
+    formatStorageUsage: (used, total) => `Занято ${used} из ${total}`,
   },
   en: {
     appTitle: 'My Files',
@@ -565,5 +593,12 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     formatSelectedCount: (count) => `${count} selected`,
     deleteConfirmMultiple: (count) => `Delete ${count} items?`,
     cancel: 'Cancel',
+    cleanAction: 'Clean',
+    cleanFolderTitle: 'Clean folder',
+    cleanJunkAction: (count) => `Clean empty folders & temp files (${count})`,
+    cleanEmptyAllAction: (count) => `Clear all items in folder (${count})`,
+    cleanNothingFound: 'No empty folders or temporary files found.',
+    cleanWarningAll: 'You can clean only unnecessary items or clear all items in this folder.',
+    formatStorageUsage: (used, total) => `${used} used of ${total}`,
   },
 };

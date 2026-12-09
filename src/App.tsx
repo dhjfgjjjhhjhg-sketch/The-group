@@ -21,7 +21,9 @@ import {
   createNewFolderOnDevice,
   deleteEntryOnDevice,
   detectCategoriesForEntry,
+  DeviceStorageStats,
   extractZipArchive,
+  getDeviceStorageStats,
   getFileUniqueKey,
   installApkOnDevice,
   loadZipArchiveTree,
@@ -171,6 +173,10 @@ export default function App() {
   const [scannedFiles, setScannedFiles] = useState<FileEntry[]>([]);
   const [phoneTree, setPhoneTree] = useState<FileEntry[]>([]);
   const [sdTree, setSdTree] = useState<FileEntry[]>([]);
+  const [storageStats, setStorageStats] = useState<DeviceStorageStats>({
+    phone: null,
+    sd: null,
+  });
   const [isScanning, setIsScanning] = useState(false);
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
   const [errorCopied, setErrorCopied] = useState(false);
@@ -212,10 +218,14 @@ export default function App() {
       setIsScanning(true);
 
       try {
-        const result = await scanDeviceStorageAutomatically(language);
+        const [result, stats] = await Promise.all([
+          scanDeviceStorageAutomatically(language),
+          getDeviceStorageStats(),
+        ]);
         setScannedFiles(result.flatFiles);
         setPhoneTree(result.phoneTree);
         setSdTree(result.sdTree);
+        setStorageStats(stats);
 
         setFolderStack((prevStack) => {
           if (prevStack.length === 0) return prevStack;
@@ -871,6 +881,7 @@ export default function App() {
         activeSection={activeSection}
         categoryOrder={categoryOrder}
         hiddenCategoryIds={hiddenCategoryIds}
+        storageStats={storageStats}
         onOpen={() => setIsMenuOpen(true)}
         onClose={() => setIsMenuOpen(false)}
         onSelectSection={handleSelectSection}
@@ -915,6 +926,7 @@ export default function App() {
             isSelectedSaved={isSelectedSaved}
             phoneTree={phoneTree}
             sdTree={sdTree}
+            storageStats={storageStats}
             statusNotice={statusNotice}
             onDismissNotice={() => setStatusNotice(null)}
             onChangeLayout={setLayoutMode}

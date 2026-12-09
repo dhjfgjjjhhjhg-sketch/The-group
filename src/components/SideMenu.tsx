@@ -1,18 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import {
-  Bluetooth,
-  Clock,
-  Download,
-  FileText,
-  Heart,
-  Image as ImageIcon,
-  Mic,
-  Smartphone,
-  Star,
-} from 'lucide-react';
+import { Smartphone } from 'lucide-react';
 import { CategoryId, CategoryMeta, HOME_CATEGORIES, SectionId } from '../data/filesData';
 import { Translations } from '../i18n/translations';
-import { ApkIcon } from './ApkIcon';
+import { DeviceStorageStats, formatStorageSize } from '../utils/fileScanner';
 import { SdCardIcon } from './SdCardIcon';
 
 const CATEGORY_MAP: Record<CategoryId, CategoryMeta> = HOME_CATEGORIES.reduce(
@@ -23,31 +13,6 @@ const CATEGORY_MAP: Record<CategoryId, CategoryMeta> = HOME_CATEGORIES.reduce(
   {} as Record<CategoryId, CategoryMeta>
 );
 
-function MenuCategorySymbol({ id }: { id: CategoryId }) {
-  switch (id) {
-    case 'apps':
-      return <ApkIcon className="w-5 h-4" />;
-    case 'downloads':
-      return <Download className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />;
-    case 'bluetooth':
-      return <Bluetooth className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />;
-    case 'recordings':
-      return <Mic className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />;
-    case 'gallery':
-      return <ImageIcon className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />;
-    case 'documents':
-      return <FileText className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />;
-    case 'liked':
-      return <Heart className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />;
-    case 'saved':
-      return <Star className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />;
-    case 'recent':
-      return <Clock className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />;
-    default:
-      return null;
-  }
-}
-
 interface SideMenuProps {
   t: Translations;
   isRtl: boolean;
@@ -55,6 +20,7 @@ interface SideMenuProps {
   activeSection: SectionId;
   categoryOrder: CategoryId[];
   hiddenCategoryIds: CategoryId[];
+  storageStats: DeviceStorageStats;
   onOpen: () => void;
   onClose: () => void;
   onSelectSection: (section: SectionId) => void;
@@ -72,6 +38,7 @@ interface DragState {
   width: number;
   lockedAxis: 'none' | 'x' | 'y';
   didDrag: boolean;
+  minHorizontalTrigger: number;
 }
 
 const INITIAL_DRAG: DragState = {
@@ -86,6 +53,7 @@ const INITIAL_DRAG: DragState = {
   width: 250,
   lockedAxis: 'none',
   didDrag: false,
+  minHorizontalTrigger: 12,
 };
 
 export function SideMenu({
@@ -95,6 +63,7 @@ export function SideMenu({
   activeSection,
   categoryOrder,
   hiddenCategoryIds,
+  storageStats,
   onOpen,
   onClose,
   onSelectSection,
@@ -160,9 +129,19 @@ export function SideMenu({
       const target = event.target as HTMLElement | null;
       const openState = isOpenRef.current;
 
+      let minHorizontalTrigger = 12;
       if (!openState) {
         if (event.clientY <= 64) return;
-        if (target?.closest('[role="dialog"], [role="menu"], [data-reorder-tile="true"]')) return;
+        if (
+          target?.closest(
+            '[role="dialog"], [role="menu"], [data-reorder-tile="true"], input, textarea, select'
+          )
+        ) {
+          return;
+        }
+        if (target?.closest('[data-bottom-bar="true"]')) {
+          minHorizontalTrigger = 28;
+        }
       }
 
       dragRef.current = {
@@ -177,6 +156,7 @@ export function SideMenu({
         width: getDrawerWidth(),
         lockedAxis: 'none',
         didDrag: false,
+        minHorizontalTrigger,
       };
     };
 
@@ -190,12 +170,12 @@ export function SideMenu({
       const rtl = isRtlRef.current;
 
       if (state.lockedAxis === 'none') {
-        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+        if (Math.abs(dy) > 22 && Math.abs(dy) > Math.abs(dx) * 1.4) {
           state.lockedAxis = 'y';
           return;
         }
 
-        if (Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) {
+        if (Math.abs(dx) > state.minHorizontalTrigger && Math.abs(dx) > Math.abs(dy) * 0.85) {
           const validDirection = rtl
             ? (state.mode === 'close' && dx < 0) || (state.mode === 'open' && dx > 0)
             : (state.mode === 'close' && dx > 0) || (state.mode === 'open' && dx < 0);
@@ -391,30 +371,21 @@ export function SideMenu({
                   key={category.id}
                   type="button"
                   onClick={() => handleNavigate(category.id)}
-                  className={`w-full px-3 py-2.5 rounded-2xl border text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
+                  className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border flex items-center text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
                     isActive
                       ? `${category.accentBg} ${category.accentBorder} text-slate-900 dark:text-slate-100`
                       : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`w-8 h-8 rounded-xl ${category.accentBg} ${category.accentText} border ${category.accentBorder} flex items-center justify-center shrink-0`}
-                    >
-                      <MenuCategorySymbol id={category.id} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                        {t.sections[category.id]}
-                      </div>
-                    </div>
+                  <div className="w-full text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    {t.sections[category.id]}
                   </div>
                 </button>
               );
             })}
           </div>
 
-          <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
+          <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-1.5">
             <div className="pt-0.5 pb-0.5 px-1.5">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 {t.storageLocations}
@@ -424,7 +395,7 @@ export function SideMenu({
             <button
               type="button"
               onClick={() => handleNavigate('phone')}
-              className={`w-full p-3 rounded-2xl border text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
+              className={`w-full min-h-[62px] p-3 rounded-xl border text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
                 activeSection === 'phone'
                   ? 'bg-blue-50/70 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-slate-900 dark:text-slate-100'
                   : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
@@ -438,6 +409,32 @@ export function SideMenu({
                   <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                     {t.sections.phone}
                   </div>
+                  {storageStats.phone && (
+                    <>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 truncate">
+                        {t.formatStorageUsage(
+                          formatStorageSize(storageStats.phone.usedBytes),
+                          formatStorageSize(storageStats.phone.totalBytes)
+                        )}
+                      </div>
+                      <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-blue-600 dark:bg-blue-500 transition-all duration-300"
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.max(
+                                2,
+                                Math.round(
+                                  (storageStats.phone.usedBytes / storageStats.phone.totalBytes) * 100
+                                )
+                              )
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             </button>
@@ -445,7 +442,7 @@ export function SideMenu({
             <button
               type="button"
               onClick={() => handleNavigate('sd')}
-              className={`w-full p-3 rounded-2xl border text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
+              className={`w-full min-h-[62px] p-3 rounded-xl border text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
                 activeSection === 'sd'
                   ? 'bg-teal-50/70 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-slate-900 dark:text-slate-100'
                   : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
@@ -459,6 +456,32 @@ export function SideMenu({
                   <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                     {t.sections.sd}
                   </div>
+                  {storageStats.sd && (
+                    <>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 truncate">
+                        {t.formatStorageUsage(
+                          formatStorageSize(storageStats.sd.usedBytes),
+                          formatStorageSize(storageStats.sd.totalBytes)
+                        )}
+                      </div>
+                      <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-teal-600 dark:bg-teal-500 transition-all duration-300"
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.max(
+                                2,
+                                Math.round(
+                                  (storageStats.sd.usedBytes / storageStats.sd.totalBytes) * 100
+                                )
+                              )
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             </button>

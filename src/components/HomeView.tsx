@@ -291,7 +291,7 @@ export function HomeView({
                     <CategorySymbol id={category.id} />
                   </div>
 
-                  <span className="text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0">
+                  <span className="w-full truncate text-[11px] min-[380px]:text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0">
                     {categoryTitle}
                   </span>
                 </div>
@@ -334,7 +334,7 @@ export function HomeView({
                         <CategorySymbol id={category.id} />
                       </div>
 
-                      <span className="text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0 pointer-events-none">
+                      <span className="w-full truncate text-[11px] min-[380px]:text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0 pointer-events-none">
                         {categoryTitle}
                       </span>
                     </>
@@ -357,7 +357,7 @@ export function HomeView({
                   <CategorySymbol id={category.id} />
                 </div>
 
-                <span className="text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0">
+                <span className="w-full truncate text-[11px] min-[380px]:text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0">
                   {categoryTitle}
                 </span>
               </button>
@@ -394,7 +394,7 @@ export function HomeView({
                         <CategorySymbol id={category.id} />
                       </div>
 
-                      <span className="text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0">
+                      <span className="w-full truncate text-[11px] min-[380px]:text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0">
                         {categoryTitle}
                       </span>
                     </div>
@@ -422,7 +422,7 @@ export function HomeView({
             <CategorySymbol id={draggedCategory.id} />
           </div>
 
-          <span className="text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0">
+          <span className="w-full truncate text-[11px] min-[380px]:text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0">
             {t.sections[draggedCategory.id]}
           </span>
         </div>

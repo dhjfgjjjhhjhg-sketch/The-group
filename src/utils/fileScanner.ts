@@ -104,6 +104,21 @@ interface NativeFileActionsPlugin {
   }) => Promise<{
     success?: boolean;
   }>;
+  getStorageStats?: () => Promise<{
+    phone?: StorageVolumeStats;
+    sd?: StorageVolumeStats;
+  }>;
+}
+
+export interface StorageVolumeStats {
+  usedBytes: number;
+  totalBytes: number;
+  availableBytes: number;
+}
+
+export interface DeviceStorageStats {
+  phone: StorageVolumeStats | null;
+  sd: StorageVolumeStats | null;
 }
 
 interface CapacitorGlobal {
@@ -171,6 +186,20 @@ export function formatBytes(bytes: number): string {
   }
   const formatted =
     unitIdx === 0 ? String(Math.round(value)) : value >= 10 ? value.toFixed(1) : value.toFixed(2);
+  return `${formatted.replace(/\.0+$/, '')} ${units[unitIdx]}`;
+}
+
+export function formatStorageSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 GB';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let value = bytes;
+  let unitIdx = 0;
+  while (value >= 1000 && unitIdx < units.length - 1) {
+    value /= 1000;
+    unitIdx += 1;
+  }
+  const formatted =
+    unitIdx === 0 ? String(Math.round(value)) : value >= 100 ? value.toFixed(0) : value.toFixed(1);
   return `${formatted.replace(/\.0+$/, '')} ${units[unitIdx]}`;
 }
 
@@ -634,6 +663,42 @@ export async function scanDeviceStorageAutomatically(language: LanguageOption): 
   sdTree = mergeCustomFoldersIntoTree(sdTree, customFolders, 'sd', flatFiles);
 
   return { flatFiles, phoneTree, sdTree };
+}
+
+export async function getDeviceStorageStats(): Promise<DeviceStorageStats> {
+  if (!isNativeCapacitor()) {
+    return { phone: null, sd: null };
+  }
+
+  try {
+    const res = await callNativeAction<{
+      phone?: StorageVolumeStats;
+      sd?: StorageVolumeStats;
+    }>('getStorageStats', {});
+    if (res) {
+      const phone =
+        res.phone && Number.isFinite(res.phone.totalBytes) && res.phone.totalBytes > 0
+          ? {
+              usedBytes: Number(res.phone.usedBytes ?? 0),
+              totalBytes: Number(res.phone.totalBytes),
+              availableBytes: Number(res.phone.availableBytes ?? 0),
+            }
+          : null;
+      const sd =
+        res.sd && Number.isFinite(res.sd.totalBytes) && res.sd.totalBytes > 0
+          ? {
+              usedBytes: Number(res.sd.usedBytes ?? 0),
+              totalBytes: Number(res.sd.totalBytes),
+              availableBytes: Number(res.sd.availableBytes ?? 0),
+            }
+          : null;
+      return { phone, sd };
+    }
+  } catch {
+    // Native stats unavailable
+  }
+
+  return { phone: null, sd: null };
 }
 
 function buildZipTreeFromEntries(

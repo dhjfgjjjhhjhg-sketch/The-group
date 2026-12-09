@@ -129,7 +129,7 @@ export function TopBar({
             </button>
           )}
 
-          <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 truncate">
+          <h1 className="text-lg sm:text-xl font-semibold leading-none tracking-tight text-slate-900 dark:text-slate-100 truncate">
             {currentTitle}
           </h1>
         </div>
@@ -151,7 +151,7 @@ export function TopBar({
             aria-label={t.openMenu}
             className="icon-btn w-11 h-11 -mr-2 dir-rtl:mr-0 dir-rtl:-ml-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
           >
-            <Menu className="w-6 h-6" aria-hidden="true" />
+            <Menu className="w-[22px] h-[22px]" aria-hidden="true" />
           </button>
         </div>
 
@@ -167,7 +167,7 @@ export function TopBar({
               type="button"
               role="menuitem"
               onClick={() => handleMenuAction(onOpenSettings)}
-              className="w-full min-h-[46px] px-4 rounded-none flex items-center gap-3 text-left dir-rtl:text-right text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer focus:outline-none"
+              className="w-full min-h-[46px] px-4 rounded-none flex items-center gap-3.5 text-left dir-rtl:text-right text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer focus:outline-none"
             >
               <Settings className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t.settings}</span>
@@ -177,7 +177,7 @@ export function TopBar({
               type="button"
               role="menuitem"
               onClick={() => handleMenuAction(onEnterEditMode)}
-              className="w-full min-h-[46px] px-4 rounded-none flex items-center gap-3 text-left dir-rtl:text-right text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer focus:outline-none"
+              className="w-full min-h-[46px] px-4 rounded-none flex items-center gap-3.5 text-left dir-rtl:text-right text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer focus:outline-none"
             >
               <Pencil className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t.edit}</span>
@@ -187,7 +187,7 @@ export function TopBar({
               type="button"
               role="menuitem"
               onClick={() => handleMenuAction(onEnterReorderMode)}
-              className="w-full min-h-[46px] px-4 rounded-none flex items-center gap-3 text-left dir-rtl:text-right text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer focus:outline-none"
+              className="w-full min-h-[46px] px-4 rounded-none flex items-center gap-3.5 text-left dir-rtl:text-right text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer focus:outline-none"
             >
               <ArrowUpDown className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t.reorder}</span>

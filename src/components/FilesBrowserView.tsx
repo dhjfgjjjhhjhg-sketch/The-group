@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Bluetooth,
+  BrushCleaning,
   Check,
   CheckSquare,
   Clock,
@@ -28,7 +29,12 @@ import {
 } from 'lucide-react';
 import { BrowserSectionId, FileEntry, FileKind, LayoutMode } from '../data/filesData';
 import { Translations } from '../i18n/translations';
-import { getPreviewUrl, isZipFileName } from '../utils/fileScanner';
+import {
+  DeviceStorageStats,
+  formatStorageSize,
+  getPreviewUrl,
+  isZipFileName,
+} from '../utils/fileScanner';
 import { ApkIcon } from './ApkIcon';
 import { FolderPickerModal } from './FolderPickerModal';
 import { SdCardIcon } from './SdCardIcon';
@@ -48,6 +54,7 @@ interface FilesBrowserViewProps {
   isSelectedSaved: boolean;
   phoneTree: FileEntry[];
   sdTree: FileEntry[];
+  storageStats: DeviceStorageStats;
   statusNotice: string | null;
   onDismissNotice: () => void;
   onChangeLayout: (mode: LayoutMode) => void;
@@ -177,6 +184,7 @@ export function FilesBrowserView({
   isSelectedSaved,
   phoneTree,
   sdTree,
+  storageStats,
   statusNotice,
   onDismissNotice,
   onChangeLayout,
@@ -207,6 +215,7 @@ export function FilesBrowserView({
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showEditSheet, setShowEditSheet] = useState(false);
+  const [showCleanModal, setShowCleanModal] = useState(false);
 
   const [pickerMode, setPickerMode] = useState<'extract' | 'move' | 'copy' | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -215,15 +224,17 @@ export function FilesBrowserView({
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const didLongPressRef = useRef(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const currentFolderId = currentFolder?.id ?? null;
 
   useEffect(() => {
     setSelectedItems([]);
     setShowEditSheet(false);
     setShowRenameModal(false);
     setShowDeleteModal(false);
+    setShowCleanModal(false);
     setPickerMode(null);
     scrollContainerRef.current?.scrollTo({ top: 0 });
-  }, [activeSection, currentFolder]);
+  }, [activeSection, currentFolderId]);
 
   useEffect(() => {
     if (!selectedFile) {
@@ -422,6 +433,32 @@ export function FilesBrowserView({
   const canRenameSelected = Boolean(actionItem && !actionItem.isInsideZip);
   const isSelectedZip = Boolean(actionItem && isZipFileName(actionItem.name) && !actionItem.isInsideZip);
   const allSelected = items.length > 0 && items.every((item) => selectedIdSet.has(item.id));
+  const canShowCleanButton = activeSection !== 'recent';
+  const cleanableJunkItems = items.filter((entry) => {
+    if (entry.isInsideZip) return false;
+    if (entry.kind === 'folder') {
+      return (entry.children?.length ?? 0) === 0;
+    }
+    const lower = entry.name.toLowerCase();
+    return (
+      lower === 'thumbs.db' ||
+      lower === '.ds_store' ||
+      /\.(tmp|temp|bak|cache|log|part|crdownload)$/i.test(lower)
+    );
+  });
+  const allCleanableItems = items.filter((entry) => !entry.isInsideZip);
+
+  const handleConfirmClean = async (targets: FileEntry[]) => {
+    if (targets.length === 0 || isBusy) return;
+    setIsBusy(true);
+    try {
+      await onDeleteEntries(targets);
+      setShowCleanModal(false);
+      setSelectedItems([]);
+    } finally {
+      setIsBusy(false);
+    }
+  };
 
   const handleToggleSelectAll = () => {
     if (allSelected) {
@@ -437,9 +474,33 @@ export function FilesBrowserView({
       className="flex-1 min-h-0 w-full flex flex-col overflow-hidden"
     >
       <div className="shrink-0 w-full bg-white dark:bg-slate-900">
-        <div className="w-full px-3 sm:px-4 pt-2.5 pb-2 sm:pt-3 sm:pb-2.5 flex items-center justify-between gap-2">
-          <div className="text-sm font-medium text-slate-600 dark:text-slate-300 tabular-nums truncate">
-            {isScanning ? t.scanningFiles : t.formatItemsCount(items.length)}
+        <div className="w-full px-3 sm:px-4 h-12 flex items-center justify-between gap-2">
+          <div className="min-w-0 ps-0.5 flex items-center gap-2 text-sm font-medium leading-none text-slate-600 dark:text-slate-300 tabular-nums truncate">
+            <span className="truncate leading-normal">
+              {isScanning ? t.scanningFiles : t.formatItemsCount(items.length)}
+            </span>
+            {!isSubfolder && activeSection === 'phone' && storageStats.phone && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="truncate leading-normal">
+                  {t.formatStorageUsage(
+                    formatStorageSize(storageStats.phone.usedBytes),
+                    formatStorageSize(storageStats.phone.totalBytes)
+                  )}
+                </span>
+              </>
+            )}
+            {!isSubfolder && activeSection === 'sd' && storageStats.sd && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="truncate leading-normal">
+                  {t.formatStorageUsage(
+                    formatStorageSize(storageStats.sd.usedBytes),
+                    formatStorageSize(storageStats.sd.totalBytes)
+                  )}
+                </span>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
@@ -447,7 +508,7 @@ export function FilesBrowserView({
               type="button"
               onClick={() => onChangeLayout(layoutMode === 'grid' ? 'list' : 'grid')}
               aria-label={layoutMode === 'grid' ? t.listView : t.gridView}
-              className="icon-btn w-10 h-10 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 active:text-blue-600 dark:active:text-blue-400 transition-colors shrink-0 cursor-pointer focus:outline-none"
+              className="icon-btn w-10 h-10 -mr-2 dir-rtl:mr-0 dir-rtl:-ml-2 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 active:text-blue-600 dark:active:text-blue-400 transition-colors shrink-0 cursor-pointer focus:outline-none"
             >
               {layoutMode === 'grid' ? (
                 <List className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
@@ -502,7 +563,7 @@ export function FilesBrowserView({
                   onPointerCancel={cancelLongPressTimer}
                   onContextMenu={(e) => e.preventDefault()}
                   onClick={() => handleItemClick(entry)}
-                  className={`group absolute inset-0 w-full h-full p-3 rounded-lg text-left dir-rtl:text-right flex flex-col justify-between gap-2 transition-all duration-150 cursor-pointer focus:outline-none bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md hover:shadow-slate-900/5 ${
+                  className={`group select-none absolute inset-0 w-full h-full p-3 rounded-lg text-left dir-rtl:text-right flex flex-col justify-between gap-2 transition-all duration-150 cursor-pointer focus:outline-none bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md hover:shadow-slate-900/5 ${
                     isFolder ? '' : 'active:scale-[0.99]'
                   }`}
                 >
@@ -529,16 +590,16 @@ export function FilesBrowserView({
                     >
                       {entry.name}
                     </div>
-                    <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 flex items-center gap-1 truncate">
-                      <span>
+                    <div className="w-full min-w-0 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 flex items-center gap-1">
+                      <span className="shrink-0">
                         {entry.kind === 'folder'
                           ? t.formatItemsCount(entry.children?.length ?? 0)
                           : entry.size}
                       </span>
                       {entry.modified && (
                         <>
-                          <span aria-hidden="true">·</span>
-                          <span className="truncate">{entry.modified}</span>
+                          <span aria-hidden="true" className="shrink-0">·</span>
+                          <span className="truncate min-w-0">{entry.modified}</span>
                         </>
                       )}
                     </div>
@@ -564,7 +625,7 @@ export function FilesBrowserView({
                 onPointerCancel={cancelLongPressTimer}
                 onContextMenu={(e) => e.preventDefault()}
                 onClick={() => handleItemClick(entry)}
-                className={`w-full min-h-[64px] px-4 py-3 flex items-center justify-between gap-3 text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none hover:bg-slate-50 dark:hover:bg-slate-800/70 ${
+                className={`select-none w-full min-h-[64px] px-4 py-3 flex items-center justify-between gap-3 text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none hover:bg-slate-50 dark:hover:bg-slate-800/70 ${
                   isFolder ? '' : 'active:bg-slate-100/80 dark:active:bg-slate-800'
                 }`}
               >
@@ -609,13 +670,17 @@ export function FilesBrowserView({
       )}
       </div>
 
-      {/* Bottom persistent Plus / Select All + Long-press actions */}
-      <div className="shrink-0 w-full bg-white dark:bg-slate-900">
+      {/* Bottom persistent Plus / Select All + Long-press actions + Clean (broom) */}
+      <div
+        data-bottom-bar="true"
+        style={{ touchAction: 'manipulation' }}
+        className="shrink-0 relative z-20 w-full bg-white dark:bg-slate-900 pb-[env(safe-area-inset-bottom)]"
+      >
         <div
           dir="ltr"
-          className="w-full px-3 sm:px-4 h-14 flex items-center justify-between gap-1.5"
+          className="w-full px-3 sm:px-4 h-14 flex items-center justify-between gap-1"
         >
-          <div className="shrink-0 flex items-center gap-1">
+          <div className="shrink-0 flex items-center gap-0.5 sm:gap-1">
             <button
               type="button"
               disabled={isInsideZipView || isBusy}
@@ -624,13 +689,13 @@ export function FilesBrowserView({
                 setShowNewFolderModal(true);
               }}
               aria-label={t.newFolderTitle}
-              className={`icon-btn w-10 h-10 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer focus:outline-none ${
+              className={`icon-btn w-10 h-10 -ml-2 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer focus:outline-none ${
                 showNewFolderModal
                   ? 'text-blue-600 dark:text-blue-400 bg-blue-100/60 dark:bg-blue-950/60'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100 active:text-blue-600 dark:active:text-blue-400 active:bg-blue-100/60 dark:active:bg-blue-950/60'
               } ${isInsideZipView ? 'opacity-40 cursor-not-allowed' : ''}`}
             >
-              <FolderPlus className="w-[19px] h-[19px] shrink-0" aria-hidden="true" />
+              <FolderPlus className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
             </button>
 
             {items.length > 0 && (
@@ -640,13 +705,13 @@ export function FilesBrowserView({
                 onClick={handleToggleSelectAll}
                 aria-pressed={allSelected}
                 aria-label={allSelected ? t.deselectAll : t.selectAll}
-                className={`icon-btn h-10 px-2.5 sm:px-3 rounded-full flex items-center gap-1.5 text-sm font-medium transition-colors shrink-0 cursor-pointer focus:outline-none ${
+                className={`icon-btn h-10 px-2 sm:px-2.5 rounded-full inline-flex items-center gap-2 sm:gap-2.5 text-sm font-medium leading-none transition-colors shrink-0 cursor-pointer focus:outline-none ${
                   allSelected
                     ? 'text-blue-600 dark:text-blue-400 bg-blue-100/60 dark:bg-blue-950/60'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100 active:text-blue-600 dark:active:text-blue-400 active:bg-blue-100/60 dark:active:bg-blue-950/60'
                 }`}
               >
-                <CheckSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <CheckSquare className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
                 <span>{allSelected ? t.deselectAll : t.selectAll}</span>
               </button>
             )}
@@ -664,13 +729,13 @@ export function FilesBrowserView({
                   type="button"
                   disabled={!canEditSelected || isBusy}
                   onClick={() => setShowEditSheet(true)}
-                  className={`icon-btn h-10 px-2 sm:px-2.5 rounded-full flex items-center gap-1.5 text-sm font-medium transition-colors shrink-0 cursor-pointer focus:outline-none ${
+                  className={`icon-btn h-10 px-2 sm:px-2.5 rounded-full inline-flex items-center gap-2 sm:gap-2.5 text-sm font-medium leading-none transition-colors shrink-0 cursor-pointer focus:outline-none ${
                     showEditSheet
                       ? 'text-blue-600 dark:text-blue-400 bg-blue-100/60 dark:bg-blue-950/60'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100 active:text-blue-600 dark:active:text-blue-400 active:bg-blue-100/60 dark:active:bg-blue-950/60'
                   } ${!canEditSelected ? 'opacity-40 cursor-not-allowed' : ''}`}
                 >
-                  <Pencil className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <Pencil className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
                   <span>{t.editAction}</span>
                 </button>
 
@@ -682,13 +747,13 @@ export function FilesBrowserView({
                     setRenameValue(actionItem.name);
                     setShowRenameModal(true);
                   }}
-                  className={`icon-btn h-10 px-2 sm:px-2.5 rounded-full flex items-center gap-1.5 text-sm font-medium transition-colors shrink-0 cursor-pointer focus:outline-none ${
+                  className={`icon-btn h-10 px-2 sm:px-2.5 rounded-full inline-flex items-center gap-2 sm:gap-2.5 text-sm font-medium leading-none transition-colors shrink-0 cursor-pointer focus:outline-none ${
                     showRenameModal
                       ? 'text-blue-600 dark:text-blue-400 bg-blue-100/60 dark:bg-blue-950/60'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100 active:text-blue-600 dark:active:text-blue-400 active:bg-blue-100/60 dark:active:bg-blue-950/60'
                   } ${!canRenameSelected ? 'opacity-40 cursor-not-allowed' : ''}`}
                 >
-                  <FilePenLine className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <FilePenLine className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
                   <span>{t.renameAction}</span>
                 </button>
 
@@ -696,16 +761,39 @@ export function FilesBrowserView({
                   type="button"
                   disabled={!canEditSelected || isBusy}
                   onClick={() => setShowDeleteModal(true)}
-                  className={`icon-btn h-10 px-2 sm:px-2.5 rounded-full flex items-center gap-1.5 text-sm font-medium transition-colors shrink-0 cursor-pointer focus:outline-none ${
+                  className={`icon-btn h-10 px-2 sm:px-2.5 rounded-full inline-flex items-center gap-2 sm:gap-2.5 text-sm font-medium leading-none transition-colors shrink-0 cursor-pointer focus:outline-none ${
                     showDeleteModal
                       ? 'text-blue-600 dark:text-blue-400 bg-blue-100/60 dark:bg-blue-950/60'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100 active:text-blue-600 dark:active:text-blue-400 active:bg-blue-100/60 dark:active:bg-blue-950/60'
                   } ${!canEditSelected ? 'opacity-40 cursor-not-allowed' : ''}`}
                 >
-                  <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <Trash2 className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
                   <span>{t.deleteAction}</span>
                 </button>
               </>
+            )}
+
+            {canShowCleanButton && (
+              <button
+                type="button"
+                disabled={isInsideZipView || isBusy}
+                onClick={() => setShowCleanModal(true)}
+                aria-label={t.cleanAction}
+                className={`icon-btn h-10 ${
+                  hasSelection ? 'w-10 sm:w-auto sm:px-2.5 justify-center' : 'px-2.5 sm:px-3'
+                } rounded-full inline-flex items-center gap-2 sm:gap-2.5 text-sm font-medium leading-none transition-colors shrink-0 cursor-pointer focus:outline-none ${
+                  showCleanModal
+                    ? 'text-blue-600 dark:text-blue-400 bg-blue-100/60 dark:bg-blue-950/60'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100 active:text-blue-600 dark:active:text-blue-400 active:bg-blue-100/60 dark:active:bg-blue-950/60'
+                } ${isInsideZipView ? 'opacity-40 cursor-not-allowed' : ''}`}
+              >
+                <BrushCleaning className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                {!hasSelection ? (
+                  <span>{t.cleanAction}</span>
+                ) : (
+                  <span className="hidden sm:inline">{t.cleanAction}</span>
+                )}
+              </button>
             )}
           </div>
         </div>
@@ -791,6 +879,69 @@ export function FilesBrowserView({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Clean Folder Modal */}
+      {showCleanModal && canShowCleanButton && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/40 backdrop-blur-[2px]"
+          onClick={() => setShowCleanModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-sm bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2 pb-1">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                {t.cleanFolderTitle}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowCleanModal(false)}
+                aria-label={t.close}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer focus:outline-none"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              {cleanableJunkItems.length > 0 ? t.cleanWarningAll : t.cleanNothingFound}
+            </p>
+
+            <div className="flex flex-col gap-2 pt-1">
+              {cleanableJunkItems.length > 0 && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => handleConfirmClean(cleanableJunkItems)}
+                  className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer focus:outline-none"
+                >
+                  {t.cleanJunkAction(cleanableJunkItems.length)}
+                </button>
+              )}
+
+              {allCleanableItems.length > 0 && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => handleConfirmClean(allCleanableItems)}
+                  className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer focus:outline-none"
+                >
+                  {t.cleanEmptyAllAction(allCleanableItems.length)}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setShowCleanModal(false)}
+                className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium cursor-pointer focus:outline-none"
+              >
+                {t.cancel}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
