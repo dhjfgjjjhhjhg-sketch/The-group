@@ -15,6 +15,12 @@ import { FileEntry, FileKind } from '../data/filesData';
 import { Translations } from '../i18n/translations';
 import { DeviceStorageStats } from '../utils/fileScanner';
 import { ApkIcon } from './ApkIcon';
+import {
+  detectCleanables,
+  formatBytes,
+  parseSizeToBytes,
+  CleanableDetectedItem,
+} from '../utils/cleanerDetector';
 
 interface DiagnosticsModalProps {
   t: Translations;
@@ -23,46 +29,6 @@ interface DiagnosticsModalProps {
   allFiles: FileEntry[];
   onDeleteEntries: (entries: FileEntry[]) => Promise<void>;
   onClose: () => void;
-}
-
-interface CleanableItem {
-  entry: FileEntry;
-  badge: string;
-  badgeColor: string;
-  isDuplicateCopy: boolean;
-}
-
-function normalizeBaseName(name: string): string {
-  const dotIdx = name.lastIndexOf('.');
-  const base = dotIdx > 0 ? name.substring(0, dotIdx) : name;
-  const ext = dotIdx > 0 ? name.substring(dotIdx).toLowerCase() : '';
-  const cleaned = base
-    .replace(/\s*\(\d+\)$/, '')
-    .replace(/\s*-\s*(copy|עותק|\d+)$/i, '')
-    .trim()
-    .toLowerCase();
-  return `${cleaned}${ext}`;
-}
-
-function parseSizeToBytes(sizeStr: string): number {
-  if (!sizeStr) return 0;
-  const match = sizeStr.trim().match(/^([\d.]+)\s*(B|KB|MB|GB|TB)?$/i);
-  if (!match) return 0;
-  const val = parseFloat(match[1]);
-  const unit = (match[2] || 'B').toUpperCase();
-  if (unit === 'KB') return val * 1024;
-  if (unit === 'MB') return val * 1024 * 1024;
-  if (unit === 'GB') return val * 1024 * 1024 * 1024;
-  if (unit === 'TB') return val * 1024 * 1024 * 1024 * 1024;
-  return val;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes <= 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-  const val = (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1);
-  return `${val} ${units[i]}`;
 }
 
 function FileTypeIcon({ kind, className = 'w-5 h-5' }: { kind: FileKind; className?: string }) {
@@ -86,57 +52,8 @@ export function DiagnosticsModal({
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
   // Scan files and extract duplicates and unused apps without category partitions
-  const cleanableItems = useMemo<CleanableItem[]>(() => {
-    const nonFolderFiles = allFiles.filter((f) => f.kind !== 'folder' && !f.isInsideZip);
-    const result: CleanableItem[] = [];
-    const seenIds = new Set<string>();
-
-    // 1. Group duplicates
-    const groupsMap = new Map<string, FileEntry[]>();
-    for (const file of nonFolderFiles) {
-      const normName = normalizeBaseName(file.name);
-      const sizeKey = file.sizeBytes && file.sizeBytes > 0 ? String(file.sizeBytes) : file.size;
-      const key = `${normName}_${sizeKey}`;
-      const existing = groupsMap.get(key) || [];
-      existing.push(file);
-      groupsMap.set(key, existing);
-    }
-
-    for (const [, files] of groupsMap.entries()) {
-      if (files.length > 1) {
-        files.forEach((file, idx) => {
-          if (!seenIds.has(file.id)) {
-            seenIds.add(file.id);
-            const isCopy = idx > 0;
-            result.push({
-              entry: file,
-              badge: isCopy ? 'כפול' : 'מקור',
-              badgeColor: isCopy
-                ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
-                : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300',
-              isDuplicateCopy: isCopy,
-            });
-          }
-        });
-      }
-    }
-
-    // 2. Add APK files / apps
-    for (const file of nonFolderFiles) {
-      if (file.kind === 'apk' || file.name.toLowerCase().endsWith('.apk')) {
-        if (!seenIds.has(file.id)) {
-          seenIds.add(file.id);
-          result.push({
-            entry: file,
-            badge: 'אפליקציה (APK)',
-            badgeColor: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300',
-            isDuplicateCopy: true,
-          });
-        }
-      }
-    }
-
-    return result;
+  const cleanableItems = useMemo<CleanableDetectedItem[]>(() => {
+    return detectCleanables(allFiles).items;
   }, [allFiles]);
 
   // Initial auto-selection: pre-select duplicate copies and apps for easy clean

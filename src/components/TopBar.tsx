@@ -18,6 +18,7 @@ interface TopBarProps {
   onEnterReorderMode: () => void;
   onExitReorderMode: () => void;
   onRunDiagnostics: () => void;
+  hasCleanableAlert?: boolean;
 }
 
 export function TopBar({
@@ -35,6 +36,7 @@ export function TopBar({
   onEnterReorderMode,
   onExitReorderMode,
   onRunDiagnostics,
+  hasCleanableAlert,
 }: TopBarProps) {
   const isHome = activeSection === 'home';
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
@@ -112,9 +114,12 @@ export function TopBar({
               aria-label={t.options}
               aria-haspopup="menu"
               aria-expanded={isOptionsOpen}
-              className="icon-btn w-11 h-11 -ml-2 dir-rtl:ml-0 dir-rtl:-mr-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
+              className="icon-btn w-11 h-11 -ml-2 dir-rtl:ml-0 dir-rtl:-mr-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none relative"
             >
               <MoreVertical className="w-5 h-5" aria-hidden="true" />
+              {hasCleanableAlert && (
+                <span className="absolute top-2.5 right-2.5 dir-rtl:right-auto dir-rtl:left-2.5 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900" />
+              )}
             </button>
           ) : (
             <button
@@ -202,7 +207,10 @@ export function TopBar({
               className="w-full min-h-[46px] px-4 rounded-none flex items-center gap-3.5 text-left dir-rtl:text-right text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer focus:outline-none"
             >
               <Sparkles className="w-4 h-4 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-              <span>{t.checkAppDiagnostics}</span>
+              <span className="flex-1 truncate">{t.checkAppDiagnostics}</span>
+              {hasCleanableAlert && (
+                <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+              )}
             </button>
           </div>
         )}

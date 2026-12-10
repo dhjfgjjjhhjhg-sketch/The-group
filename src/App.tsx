@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DiagnosticsModal } from './components/DiagnosticsModal';
+import { StorageAlertBottomSheet } from './components/StorageAlertBottomSheet';
 import { FilesBrowserView } from './components/FilesBrowserView';
 import { HomeView } from './components/HomeView';
 import { SettingsView } from './components/SettingsView';
@@ -33,6 +34,7 @@ import {
   scanDeviceStorageAutomatically,
   transferEntryToFolder,
 } from './utils/fileScanner';
+import { detectCleanables } from './utils/cleanerDetector';
 
 const DEFAULT_CATEGORY_ORDER: CategoryId[] = HOME_CATEGORIES.map((c) => c.id);
 
@@ -160,6 +162,8 @@ export default function App() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [isReorderMode, setIsReorderMode] = useState(false);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const [showStorageAlert, setShowStorageAlert] = useState(false);
+  const [hasTriggeredAutoAlert, setHasTriggeredAutoAlert] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [splashFading, setSplashFading] = useState(false);
   const [fontSize, setFontSize] = useState<FontSizeOption>(readStoredFontSize);
@@ -304,6 +308,57 @@ export default function App() {
       document.removeEventListener('resume', handlePermissionOrResume);
     };
   }, [runStorageScan]);
+
+  const cleanables = useMemo(() => {
+    return detectCleanables(scannedFiles);
+  }, [scannedFiles]);
+
+  // Automatic duplicate/app storage detection and notification
+  useEffect(() => {
+    if (showSplash || isScanning) return;
+    if (cleanables.hasItems && !hasTriggeredAutoAlert && !showDiagnostics) {
+      const timer = window.setTimeout(() => {
+        setHasTriggeredAutoAlert(true);
+        setShowStorageAlert(true);
+
+        // Haptic feedback vibration on phone
+        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+          try {
+            navigator.vibrate([120, 60, 120]);
+          } catch {
+            // ignore
+          }
+        }
+
+        // System notification on phone/browser if permitted
+        if (typeof window !== 'undefined' && 'Notification' in window) {
+          if (Notification.permission === 'granted') {
+            try {
+              new Notification('הקבצים שלי - התראת אחסון', {
+                body: `זוהו ${cleanables.duplicateCopiesCount} קבצים כפולים ו-${cleanables.unusedAppsCount} אפליקציות שניתן לפנות (${cleanables.formattedBytes})`,
+              });
+            } catch {
+              // ignore
+            }
+          } else if (Notification.permission === 'default') {
+            try {
+              void Notification.requestPermission();
+            } catch {
+              // ignore
+            }
+          }
+        }
+      }, 800);
+
+      return () => window.clearTimeout(timer);
+    }
+  }, [showSplash, isScanning, cleanables, hasTriggeredAutoAlert, showDiagnostics]);
+
+  useEffect(() => {
+    if (!cleanables.hasItems) {
+      setShowStorageAlert(false);
+    }
+  }, [cleanables.hasItems]);
 
   const t = TRANSLATIONS[language];
   const langConfig = LANGUAGE_OPTIONS.find((item) => item.id === language) ?? LANGUAGE_OPTIONS[0];
@@ -877,6 +932,7 @@ export default function App() {
         onRunDiagnostics={() => {
           setShowDiagnostics(true);
         }}
+        hasCleanableAlert={cleanables.hasItems}
       />
 
       <SideMenu
@@ -1000,6 +1056,17 @@ export default function App() {
           onClose={() => setShowDiagnostics(false)}
         />
       )}
+
+      <StorageAlertBottomSheet
+        isOpen={showStorageAlert}
+        isRtl={isRtl}
+        cleanables={cleanables}
+        onOpenCleaner={() => {
+          setShowStorageAlert(false);
+          setShowDiagnostics(true);
+        }}
+        onClose={() => setShowStorageAlert(false)}
+      />
     </div>
   );
 }

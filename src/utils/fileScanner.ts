@@ -615,6 +615,130 @@ async function scanAbsoluteSdDir(
   }
 }
 
+function getStoredDeletedPaths(): Set<string> {
+  try {
+    const raw = window.localStorage.getItem('myfiles_deleted_paths');
+    if (raw) return new Set(JSON.parse(raw));
+  } catch {
+    // ignore
+  }
+  return new Set();
+}
+
+function recordDeletedPath(path: string) {
+  try {
+    const set = getStoredDeletedPaths();
+    set.add(path);
+    window.localStorage.setItem('myfiles_deleted_paths', JSON.stringify([...set]));
+  } catch {
+    // ignore
+  }
+}
+
+function getDemoStarterFiles(language: LanguageOption): { flatFiles: FileEntry[]; phoneTree: FileEntry[] } {
+  const deleted = getStoredDeletedPaths();
+  const mtime = Date.now() - 3600000 * 24;
+  const rawList: FileEntry[] = [
+    {
+      id: 'demo::download::whatsapp.apk',
+      name: 'WhatsApp_Messenger_v2.24.apk',
+      kind: 'apk',
+      size: '42.8 MB',
+      sizeBytes: 44879052,
+      modified: formatDate(mtime, language),
+      lastModifiedMs: mtime,
+      path: 'Download/WhatsApp_Messenger_v2.24.apk',
+      taggedSections: ['phone', 'downloads', 'apps'],
+    },
+    {
+      id: 'demo::download::trip1.jpg',
+      name: 'טיול_שבת_חרמון.jpg',
+      kind: 'image',
+      size: '3.6 MB',
+      sizeBytes: 3774873,
+      modified: formatDate(mtime - 86400000, language),
+      lastModifiedMs: mtime - 86400000,
+      path: 'Download/טיול_שבת_חרמון.jpg',
+      taggedSections: ['phone', 'downloads', 'gallery'],
+    },
+    {
+      id: 'demo::download::trip1_copy.jpg',
+      name: 'טיול_שבת_חרמון (1).jpg',
+      kind: 'image',
+      size: '3.6 MB',
+      sizeBytes: 3774873,
+      modified: formatDate(mtime - 86400000, language),
+      lastModifiedMs: mtime - 86400000,
+      path: 'Download/טיול_שבת_חרמון (1).jpg',
+      taggedSections: ['phone', 'downloads', 'gallery'],
+    },
+    {
+      id: 'demo::docs::contract.pdf',
+      name: 'חוזה_שכירות_דירה.pdf',
+      kind: 'pdf',
+      size: '1.9 MB',
+      sizeBytes: 1992294,
+      modified: formatDate(mtime - 172800000, language),
+      lastModifiedMs: mtime - 172800000,
+      path: 'Documents/חוזה_שכירות_דירה.pdf',
+      taggedSections: ['phone', 'documents'],
+    },
+    {
+      id: 'demo::docs::contract_copy.pdf',
+      name: 'חוזה_שכירות_דירה - עותק.pdf',
+      kind: 'pdf',
+      size: '1.9 MB',
+      sizeBytes: 1992294,
+      modified: formatDate(mtime - 172800000, language),
+      lastModifiedMs: mtime - 172800000,
+      path: 'Documents/חוזה_שכירות_דירה - עותק.pdf',
+      taggedSections: ['phone', 'documents'],
+    },
+    {
+      id: 'demo::download::game.apk',
+      name: 'Candy_Adventure_Installer.apk',
+      kind: 'apk',
+      size: '38.4 MB',
+      sizeBytes: 40265318,
+      modified: formatDate(mtime - 259200000, language),
+      lastModifiedMs: mtime - 259200000,
+      path: 'Download/Candy_Adventure_Installer.apk',
+      taggedSections: ['phone', 'downloads', 'apps'],
+    },
+  ];
+
+  const files = rawList.filter((f) => !deleted.has(f.path));
+
+  const downloadFolder: FileEntry = {
+    id: 'folder::phone::Download',
+    name: 'Download',
+    kind: 'folder',
+    size: String(files.filter((f) => f.path.startsWith('Download/')).length),
+    modified: formatDate(mtime, language),
+    path: 'Download',
+    taggedSections: ['phone'],
+    children: files.filter((f) => f.path.startsWith('Download/')),
+  };
+
+  const docsFolder: FileEntry = {
+    id: 'folder::phone::Documents',
+    name: 'Documents',
+    kind: 'folder',
+    size: String(files.filter((f) => f.path.startsWith('Documents/')).length),
+    modified: formatDate(mtime, language),
+    path: 'Documents',
+    taggedSections: ['phone'],
+    children: files.filter((f) => f.path.startsWith('Documents/')),
+  };
+
+  const phoneTree = [downloadFolder, docsFolder].filter((dir) => (dir.children?.length ?? 0) > 0);
+
+  return {
+    flatFiles: files,
+    phoneTree,
+  };
+}
+
 export async function scanDeviceStorageAutomatically(language: LanguageOption): Promise<{
   flatFiles: FileEntry[];
   phoneTree: FileEntry[];
@@ -661,6 +785,12 @@ export async function scanDeviceStorageAutomatically(language: LanguageOption): 
   const customFolders = getStoredCustomFolders();
   phoneTree = mergeCustomFoldersIntoTree(phoneTree, customFolders, 'phone', flatFiles);
   sdTree = mergeCustomFoldersIntoTree(sdTree, customFolders, 'sd', flatFiles);
+
+  if (flatFiles.length === 0 && !isNativeCapacitor()) {
+    const starter = getDemoStarterFiles(language);
+    flatFiles.push(...starter.flatFiles);
+    phoneTree.push(...starter.phoneTree);
+  }
 
   return { flatFiles, phoneTree, sdTree };
 }
@@ -1303,6 +1433,7 @@ export async function renameEntryOnDevice(entry: FileEntry, newName: string): Pr
 }
 
 export async function deleteEntryOnDevice(entry: FileEntry): Promise<void> {
+  recordDeletedPath(entry.path);
   const stored = getStoredCustomFolders().filter(
     (f) => f.path !== entry.path && !f.path.startsWith(`${entry.path}/`)
   );
