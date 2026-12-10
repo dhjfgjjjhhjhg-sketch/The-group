@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DiagnosticsModal } from './components/DiagnosticsModal';
 import { FilesBrowserView } from './components/FilesBrowserView';
 import { HomeView } from './components/HomeView';
 import { SettingsView } from './components/SettingsView';
@@ -158,6 +159,7 @@ export default function App() {
   const [selectedFile, setSelectedFile] = useState<FileEntry | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
   const [isReorderMode, setIsReorderMode] = useState(false);
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [splashFading, setSplashFading] = useState(false);
   const [fontSize, setFontSize] = useState<FontSizeOption>(readStoredFontSize);
@@ -872,6 +874,9 @@ export default function App() {
         onExitEditMode={() => setIsEditMode(false)}
         onEnterReorderMode={handleEnterReorderMode}
         onExitReorderMode={() => setIsReorderMode(false)}
+        onRunDiagnostics={() => {
+          setShowDiagnostics(true);
+        }}
       />
 
       <SideMenu
@@ -983,6 +988,17 @@ export default function App() {
             </button>
           </div>
         </div>
+      )}
+
+      {showDiagnostics && (
+        <DiagnosticsModal
+          t={t}
+          isRtl={isRtl}
+          storageStats={storageStats}
+          allFiles={scannedFiles}
+          onDeleteEntries={handleDeleteEntries}
+          onClose={() => setShowDiagnostics(false)}
+        />
       )}
     </div>
   );

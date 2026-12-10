@@ -97,6 +97,7 @@ export interface Translations {
   cleanNothingFound: string;
   cleanWarningAll: string;
   formatStorageUsage: (used: string, total: string) => string;
+  checkAppDiagnostics: string;
 }
 
 export const LANGUAGE_OPTIONS: { id: LanguageOption; label: string; dir: 'rtl' | 'ltr' }[] = [
@@ -228,6 +229,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     cleanNothingFound: 'לא נמצאו תיקיות ריקות או קבצים זמניים.',
     cleanWarningAll: 'אפשר לנקות רק פריטים מיותרים, או לרוקן את כל הפריטים שבתיקייה זו.',
     formatStorageUsage: (used, total) => `${used} בשימוש מתוך ${total}`,
+    checkAppDiagnostics: 'ניקוי קבצים כפולים ואפליקציות',
   },
   ar: {
     appTitle: 'ملفاتي',
@@ -350,6 +352,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     cleanNothingFound: 'لم يتم العثور على مجلدات فارغة أو ملفات مؤقتة.',
     cleanWarningAll: 'يمكنك تنظيف العناصر غير الضرورية فقط أو إفراغ هذا المجلد بالكامل.',
     formatStorageUsage: (used, total) => `${used} مستخدم من أصل ${total}`,
+    checkAppDiagnostics: 'تنظيف الملفات المكررة والتطبيقات',
   },
   ru: {
     appTitle: 'Мои файлы',
@@ -478,6 +481,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     cleanNothingFound: 'Пустые папки и временные файлы не найдены.',
     cleanWarningAll: 'Можно очистить только пустые папки и временные файлы или всю папку.',
     formatStorageUsage: (used, total) => `Занято ${used} из ${total}`,
+    checkAppDiagnostics: 'Очистка дубликатов и приложений',
   },
   en: {
     appTitle: 'My Files',
@@ -600,5 +604,6 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     cleanNothingFound: 'No empty folders or temporary files found.',
     cleanWarningAll: 'You can clean only unnecessary items or clear all items in this folder.',
     formatStorageUsage: (used, total) => `${used} used of ${total}`,
+    checkAppDiagnostics: 'Clean Duplicates & Apps',
   },
 };

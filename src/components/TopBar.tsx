@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpDown, Menu, MoreVertical, Pencil, Settings } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpDown, Menu, MoreVertical, Pencil, Settings, Sparkles } from 'lucide-react';
 import { SectionId } from '../data/filesData';
 import { Translations } from '../i18n/translations';
 
@@ -17,6 +17,7 @@ interface TopBarProps {
   onExitEditMode: () => void;
   onEnterReorderMode: () => void;
   onExitReorderMode: () => void;
+  onRunDiagnostics: () => void;
 }
 
 export function TopBar({
@@ -33,6 +34,7 @@ export function TopBar({
   onExitEditMode,
   onEnterReorderMode,
   onExitReorderMode,
+  onRunDiagnostics,
 }: TopBarProps) {
   const isHome = activeSection === 'home';
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
@@ -191,6 +193,16 @@ export function TopBar({
             >
               <ArrowUpDown className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t.reorder}</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleMenuAction(onRunDiagnostics)}
+              className="w-full min-h-[46px] px-4 rounded-none flex items-center gap-3.5 text-left dir-rtl:text-right text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer focus:outline-none"
+            >
+              <Sparkles className="w-4 h-4 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+              <span>{t.checkAppDiagnostics}</span>
             </button>
           </div>
         )}
