@@ -348,11 +348,12 @@ export function HomeView({
             <div key={category.id} className="relative w-full pb-[100%]">
               <button
                 type="button"
+                data-home-tile="true"
                 onClick={() => onSelectCategory(category.id)}
-                className={`group absolute inset-0 w-full h-full p-2.5 sm:p-3 ${category.accentBg} border ${category.accentBorder} rounded-lg flex flex-col items-center justify-between gap-1.5 hover:brightness-[0.97] hover:shadow-md hover:shadow-slate-900/5 active:scale-[0.98] transition-all duration-150 cursor-pointer focus:outline-none`}
+                className={`absolute inset-0 w-full h-full p-2.5 sm:p-3 ${category.accentBg} border ${category.accentBorder} rounded-lg flex flex-col items-center justify-between gap-1.5 transition-colors duration-100 cursor-pointer focus:outline-none`}
               >
                 <div
-                  className={`flex-1 w-full ${category.accentText} flex items-center justify-center transition-transform duration-150 group-hover:scale-105`}
+                  className={`flex-1 w-full ${category.accentText} flex items-center justify-center`}
                 >
                   <CategorySymbol id={category.id} />
                 </div>

@@ -98,6 +98,13 @@ export interface Translations {
   cleanWarningAll: string;
   formatStorageUsage: (used: string, total: string) => string;
   checkAppDiagnostics: string;
+  editFolders: string;
+  hiddenFolders: string;
+  moveUp: string;
+  moveDown: string;
+  shareAction: string;
+  shareUnsupported: string;
+  resetDefault: string;
 }
 
 export const LANGUAGE_OPTIONS: { id: LanguageOption; label: string; dir: 'rtl' | 'ltr' }[] = [
@@ -194,7 +201,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     extractSuccess: (count) => `חולצו ${count} פריטים בהצלחה`,
     newFolderTitle: 'תיקייה חדשה',
     folderNamePlaceholder: 'שם התיקייה',
-    createAction: 'צור',
+    createAction: 'אישור',
     renameTitle: 'שינוי שם',
     saveRename: 'שמור',
     deleteTitle: 'הסרת פריט',
@@ -230,6 +237,13 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     cleanWarningAll: 'אפשר לנקות רק פריטים מיותרים, או לרוקן את כל הפריטים שבתיקייה זו.',
     formatStorageUsage: (used, total) => `${used} בשימוש מתוך ${total}`,
     checkAppDiagnostics: 'ניקוי קבצים כפולים ואפליקציות',
+    editFolders: 'סידור והבאת תיקיות',
+    hiddenFolders: 'תיקיות שניתן להביא',
+    moveUp: 'הזז למעלה',
+    moveDown: 'הזז למטה',
+    shareAction: 'שתף',
+    shareUnsupported: 'שיתוף קבצים זמין באפליקציית האנדרואיד או בדפדפן תומך.',
+    resetDefault: 'ברירת מחדל',
   },
   ar: {
     appTitle: 'ملفاتي',
@@ -317,7 +331,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     extractSuccess: (count) => `تم استخراج ${count} عناصر بنجاح`,
     newFolderTitle: 'مجلد جديد',
     folderNamePlaceholder: 'اسم المجلد',
-    createAction: 'إنشاء',
+    createAction: 'موافق',
     renameTitle: 'إعادة تسمية',
     saveRename: 'حفظ',
     deleteTitle: 'حذف العنصر',
@@ -353,6 +367,13 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     cleanWarningAll: 'يمكنك تنظيف العناصر غير الضرورية فقط أو إفراغ هذا المجلد بالكامل.',
     formatStorageUsage: (used, total) => `${used} مستخدم من أصل ${total}`,
     checkAppDiagnostics: 'تنظيف الملفات المكررة والتطبيقات',
+    editFolders: 'ترتيب واستعادة المجلدات',
+    hiddenFolders: 'مجلدات يمكن استعادتها',
+    moveUp: 'تحريك لأعلى',
+    moveDown: 'تحريك لأسفل',
+    shareAction: 'مشاركة',
+    shareUnsupported: 'مشاركة الملفات متاحة في تطبيق أندرويد أو المتصفح المدعوم.',
+    resetDefault: 'افتراضي',
   },
   ru: {
     appTitle: 'Мои файлы',
@@ -446,7 +467,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     extractSuccess: (count) => `Извлечено элементов: ${count}`,
     newFolderTitle: 'Новая папка',
     folderNamePlaceholder: 'Имя папки',
-    createAction: 'Создать',
+    createAction: 'ОК',
     renameTitle: 'Переименование',
     saveRename: 'Сохранить',
     deleteTitle: 'Удаление',
@@ -482,6 +503,13 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     cleanWarningAll: 'Можно очистить только пустые папки и временные файлы или всю папку.',
     formatStorageUsage: (used, total) => `Занято ${used} из ${total}`,
     checkAppDiagnostics: 'Очистка дубликатов и приложений',
+    editFolders: 'Порядок и возврат папок',
+    hiddenFolders: 'Скрытые папки',
+    moveUp: 'Переместить вверх',
+    moveDown: 'Переместить вниз',
+    shareAction: 'Поделиться',
+    shareUnsupported: 'Отправка файлов доступна в приложении Android или поддерживаемом браузере.',
+    resetDefault: 'По умолчанию',
   },
   en: {
     appTitle: 'My Files',
@@ -569,7 +597,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     extractSuccess: (count) => `Extracted ${count} items`,
     newFolderTitle: 'New folder',
     folderNamePlaceholder: 'Folder name',
-    createAction: 'Create',
+    createAction: 'OK',
     renameTitle: 'Rename',
     saveRename: 'Save',
     deleteTitle: 'Remove item',
@@ -605,5 +633,12 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     cleanWarningAll: 'You can clean only unnecessary items or clear all items in this folder.',
     formatStorageUsage: (used, total) => `${used} used of ${total}`,
     checkAppDiagnostics: 'Clean Duplicates & Apps',
+    editFolders: 'Organize & restore folders',
+    hiddenFolders: 'Hidden folders',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
+    shareAction: 'Share',
+    shareUnsupported: 'File sharing is available in the Android app or a supported browser.',
+    resetDefault: 'Default',
   },
 };

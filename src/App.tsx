@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DiagnosticsModal } from './components/DiagnosticsModal';
-import { StorageAlertBottomSheet } from './components/StorageAlertBottomSheet';
 import { FilesBrowserView } from './components/FilesBrowserView';
 import { HomeView } from './components/HomeView';
 import { SettingsView } from './components/SettingsView';
@@ -20,6 +19,8 @@ import {
 } from './data/filesData';
 import { LANGUAGE_OPTIONS, TRANSLATIONS } from './i18n/translations';
 import {
+  cancelPhoneStorageNotification,
+  consumePendingNotificationAction,
   createNewFolderOnDevice,
   deleteEntryOnDevice,
   detectCategoriesForEntry,
@@ -32,6 +33,8 @@ import {
   openWithSystemChooser,
   renameEntryOnDevice,
   scanDeviceStorageAutomatically,
+  sendPhoneStorageNotification,
+  shareEntriesOnDevice,
   transferEntryToFolder,
 } from './utils/fileScanner';
 import { detectCleanables } from './utils/cleanerDetector';
@@ -162,8 +165,6 @@ export default function App() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [isReorderMode, setIsReorderMode] = useState(false);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
-  const [showStorageAlert, setShowStorageAlert] = useState(false);
-  const [hasTriggeredAutoAlert, setHasTriggeredAutoAlert] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [splashFading, setSplashFading] = useState(false);
   const [fontSize, setFontSize] = useState<FontSizeOption>(readStoredFontSize);
@@ -313,52 +314,70 @@ export default function App() {
     return detectCleanables(scannedFiles);
   }, [scannedFiles]);
 
-  // Automatic duplicate/app storage detection and notification
+  const notifiedSignatureRef = useRef<string | null>(null);
+
+  // Open cleaner directly when user taps the phone pull-down notification
+  useEffect(() => {
+    let cancelled = false;
+    void consumePendingNotificationAction().then((shouldOpen) => {
+      if (!cancelled && shouldOpen) {
+        setShowDiagnostics(true);
+      }
+    });
+
+    const handleOpenFromNotification = () => {
+      setShowDiagnostics(true);
+    };
+
+    window.addEventListener('openCleanerFromNotification', handleOpenFromNotification);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('openCleanerFromNotification', handleOpenFromNotification);
+    };
+  }, []);
+
+  // Automatically send phone pull-down notification when duplicates or unused apps are detected
   useEffect(() => {
     if (showSplash || isScanning) return;
-    if (cleanables.hasItems && !hasTriggeredAutoAlert && !showDiagnostics) {
-      const timer = window.setTimeout(() => {
-        setHasTriggeredAutoAlert(true);
-        setShowStorageAlert(true);
 
-        // Haptic feedback vibration on phone
-        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-          try {
-            navigator.vibrate([120, 60, 120]);
-          } catch {
-            // ignore
-          }
-        }
-
-        // System notification on phone/browser if permitted
-        if (typeof window !== 'undefined' && 'Notification' in window) {
-          if (Notification.permission === 'granted') {
-            try {
-              new Notification('הקבצים שלי - התראת אחסון', {
-                body: `זוהו ${cleanables.duplicateCopiesCount} קבצים כפולים ו-${cleanables.unusedAppsCount} אפליקציות שניתן לפנות (${cleanables.formattedBytes})`,
-              });
-            } catch {
-              // ignore
-            }
-          } else if (Notification.permission === 'default') {
-            try {
-              void Notification.requestPermission();
-            } catch {
-              // ignore
-            }
-          }
-        }
-      }, 800);
-
-      return () => window.clearTimeout(timer);
-    }
-  }, [showSplash, isScanning, cleanables, hasTriggeredAutoAlert, showDiagnostics]);
-
-  useEffect(() => {
     if (!cleanables.hasItems) {
-      setShowStorageAlert(false);
+      if (notifiedSignatureRef.current !== null) {
+        notifiedSignatureRef.current = null;
+        void cancelPhoneStorageNotification();
+      }
+      return;
     }
-  }, [cleanables.hasItems]);
+
+    const signature = `${cleanables.duplicateCopiesCount}:${cleanables.unusedAppsCount}:${cleanables.totalCleanableBytes}`;
+    if (notifiedSignatureRef.current === signature) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      let body: string;
+      if (cleanables.duplicateCopiesCount > 0 && cleanables.unusedAppsCount > 0) {
+        body = `זוהו ${cleanables.duplicateCopiesCount} קבצים כפולים ו-${cleanables.unusedAppsCount} אפליקציות שלא בשימוש (${cleanables.formattedBytes})`;
+      } else if (cleanables.duplicateCopiesCount > 0) {
+        body = `זוהו ${cleanables.duplicateCopiesCount} קבצים כפולים שניתן לפנות (${cleanables.formattedBytes})`;
+      } else {
+        body = `זוהו ${cleanables.unusedAppsCount} אפליקציות שלא בשימוש שניתן לפנות (${cleanables.formattedBytes})`;
+      }
+
+      void sendPhoneStorageNotification('הקבצים שלי - קבצים כפולים ואפליקציות', body).then(
+        (sent) => {
+          if (!cancelled && sent) {
+            notifiedSignatureRef.current = signature;
+          }
+        }
+      );
+    }, 600);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [showSplash, isScanning, cleanables]);
 
   const t = TRANSLATIONS[language];
   const langConfig = LANGUAGE_OPTIONS.find((item) => item.id === language) ?? LANGUAGE_OPTIONS[0];
@@ -513,6 +532,11 @@ export default function App() {
 
   const handleRestoreCategory = (id: CategoryId) => {
     setHiddenCategoryIds((prev) => prev.filter((item) => item !== id));
+  };
+
+  const handleResetCategories = () => {
+    setHiddenCategoryIds([]);
+    setCategoryOrder(DEFAULT_CATEGORY_ORDER);
   };
 
   const recordRecentFile = useCallback((entry: FileEntry) => {
@@ -682,7 +706,6 @@ export default function App() {
 
   const handleOpenZip = async (entry: FileEntry) => {
     recordRecentFile(entry);
-    setStatusNotice(t.zipLoading);
     try {
       const children = await loadZipArchiveTree(entry, language);
       setStatusNotice(null);
@@ -877,6 +900,17 @@ export default function App() {
     }
   };
 
+  const handleShareEntries = async (entries: FileEntry[]) => {
+    try {
+      const result = await shareEntriesOnDevice(entries, t.shareAction);
+      if (result === 'unsupported') {
+        showNotice(t.shareUnsupported);
+      }
+    } catch {
+      showNotice(t.operationFailed);
+    }
+  };
+
   const handleCopyRuntimeError = async () => {
     if (!runtimeError) return;
     let copied = false;
@@ -932,7 +966,6 @@ export default function App() {
         onRunDiagnostics={() => {
           setShowDiagnostics(true);
         }}
-        hasCleanableAlert={cleanables.hasItems}
       />
 
       <SideMenu
@@ -946,6 +979,10 @@ export default function App() {
         onOpen={() => setIsMenuOpen(true)}
         onClose={() => setIsMenuOpen(false)}
         onSelectSection={handleSelectSection}
+        onHideCategory={handleHideCategory}
+        onRestoreCategory={handleRestoreCategory}
+        onReorderCategories={setCategoryOrder}
+        onResetCategories={handleResetCategories}
       />
 
       <main className="flex-1 min-h-0 w-full pt-16 flex flex-col overflow-hidden">
@@ -1012,6 +1049,7 @@ export default function App() {
             onDeleteEntries={handleDeleteEntries}
             onExtractZip={handleExtractZip}
             onTransferEntries={handleTransferEntries}
+            onShareEntries={handleShareEntries}
           />
         )}
       </main>
@@ -1056,17 +1094,6 @@ export default function App() {
           onClose={() => setShowDiagnostics(false)}
         />
       )}
-
-      <StorageAlertBottomSheet
-        isOpen={showStorageAlert}
-        isRtl={isRtl}
-        cleanables={cleanables}
-        onOpenCleaner={() => {
-          setShowStorageAlert(false);
-          setShowDiagnostics(true);
-        }}
-        onClose={() => setShowStorageAlert(false)}
-      />
     </div>
   );
 }

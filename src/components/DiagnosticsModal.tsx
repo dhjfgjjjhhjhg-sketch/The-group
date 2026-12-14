@@ -205,7 +205,7 @@ export function DiagnosticsModal({
                 <div
                   key={entry.id}
                   onClick={() => toggleSelect(entry.id)}
-                  className={`p-3 flex items-center gap-3 transition-colors cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 ${
+                  className={`p-3 flex items-center transition-colors cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 ${
                     isSelected ? 'bg-blue-50/40 dark:bg-blue-950/20' : ''
                   }`}
                 >
@@ -216,7 +216,7 @@ export function DiagnosticsModal({
                       toggleSelect(entry.id);
                     }}
                     aria-checked={isSelected}
-                    className="text-blue-600 dark:text-blue-400 shrink-0 cursor-pointer"
+                    className="text-blue-600 dark:text-blue-400 shrink-0 cursor-pointer mr-3 dir-rtl:mr-0 dir-rtl:ml-3"
                   >
                     {isSelected ? (
                       <CheckSquare className="w-5 h-5" />
@@ -225,22 +225,22 @@ export function DiagnosticsModal({
                     )}
                   </button>
 
-                  <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 shrink-0">
+                  <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 shrink-0 mr-3 dir-rtl:mr-0 dir-rtl:ml-3">
                     <FileTypeIcon kind={entry.kind} className="w-4 h-4" />
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    <div className="flex items-center">
+                      <span className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 truncate mr-2 dir-rtl:mr-0 dir-rtl:ml-2">
                         {entry.name}
                       </span>
                       <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${item.badgeColor}`}>
                         {item.badge}
                       </span>
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5 truncate">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center mt-0.5 truncate">
                       <span className="tabular-nums font-medium">{entry.size}</span>
-                      <span aria-hidden="true">·</span>
+                      <span aria-hidden="true" className="mx-1.5">·</span>
                       <span className="truncate">{entry.path}</span>
                     </div>
                   </div>
@@ -258,13 +258,13 @@ export function DiagnosticsModal({
             type="button"
             disabled={selectedCount === 0 || isDeleting}
             onClick={() => setShowConfirmModal(true)}
-            className={`w-full min-h-[48px] px-5 rounded-xl font-semibold text-base transition-all cursor-pointer flex items-center justify-center gap-2 shadow-sm ${
+            className={`w-full min-h-[48px] px-5 rounded-xl font-semibold text-base transition-all cursor-pointer flex items-center justify-center shadow-sm ${
               selectedCount > 0
                 ? 'bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none'
             }`}
           >
-            <Trash2 className="w-5 h-5 shrink-0" />
+            <Trash2 className="w-5 h-5 shrink-0 mr-2 dir-rtl:mr-0 dir-rtl:ml-2" />
             <span>
               {selectedCount > 0
                 ? `נקה פריטים נבחרים (${formatBytes(selectedBytes)})`

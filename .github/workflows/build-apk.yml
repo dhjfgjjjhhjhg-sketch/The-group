@@ -56,6 +56,7 @@ jobs:
             'android.permission.READ_MEDIA_AUDIO',
             'android.permission.MANAGE_EXTERNAL_STORAGE',
             'android.permission.REQUEST_INSTALL_PACKAGES',
+            'android.permission.POST_NOTIFICATIONS',
           ]
             .filter((p) => !xml.includes(p))
             .map((p) => `    <uses-permission android:name="${p}" />`)
@@ -222,7 +223,12 @@ jobs:
 
           const nativeFilePluginJava = `package ${pkgName};
 
+          import android.Manifest;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
           import android.app.usage.StorageStatsManager;
+          import android.content.ClipData;
           import android.content.Context;
           import android.content.Intent;
           import android.content.pm.PackageManager;
@@ -235,6 +241,7 @@ jobs:
           import android.os.storage.StorageVolume;
           import android.provider.Settings;
           import android.webkit.MimeTypeMap;
+          import androidx.core.app.NotificationCompat;
           import androidx.core.content.FileProvider;
           import com.getcapacitor.JSArray;
           import com.getcapacitor.JSObject;
@@ -247,14 +254,18 @@ jobs:
           import java.io.File;
           import java.io.FileInputStream;
           import java.io.FileOutputStream;
+          import java.util.ArrayList;
           import java.util.Enumeration;
           import java.util.List;
           import java.util.zip.ZipEntry;
           import java.util.zip.ZipFile;
           import java.util.zip.ZipInputStream;
+          import org.json.JSONObject;
 
           @CapacitorPlugin(name = "NativeFileActions")
           public class NativeFilePlugin extends Plugin {
+              public static volatile boolean pendingOpenCleaner = false;
+
               private File resolveDeviceFile(String rawPath, String rawUri) {
                   if (rawUri != null && !rawUri.isEmpty()) {
                       if (rawUri.startsWith("file://")) {
@@ -741,6 +752,196 @@ jobs:
                       call.reject("Failed to read storage stats: " + e.getMessage());
                   }
               }
+
+              @PluginMethod
+              public void showStorageNotification(PluginCall call) {
+                  String title = call.getString("title", "הקבצים שלי");
+                  String body = call.getString("body", "");
+                  try {
+                      Context ctx = getContext();
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                          if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                              JSObject res = new JSObject();
+                              res.put("sent", false);
+                              res.put("needsPermission", true);
+                              call.resolve(res);
+                              return;
+                          }
+                      }
+
+                      NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (nm == null) {
+                          JSObject res = new JSObject();
+                          res.put("sent", false);
+                          call.resolve(res);
+                          return;
+                      }
+
+                      String channelId = "storage_cleaner_alerts";
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          NotificationChannel channel = new NotificationChannel(
+                              channelId,
+                              "התראות אחסון וניקוי",
+                              NotificationManager.IMPORTANCE_HIGH
+                          );
+                          channel.setDescription("התראות על קבצים כפולים ואפליקציות לניקוי");
+                          channel.enableVibration(true);
+                          nm.createNotificationChannel(channel);
+                      }
+
+                      Intent tapIntent = new Intent(ctx, MainActivity.class);
+                      tapIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                      tapIntent.putExtra("open_cleaner", true);
+
+                      int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                          piFlags |= PendingIntent.FLAG_IMMUTABLE;
+                      }
+                      PendingIntent pendingIntent = PendingIntent.getActivity(ctx, 2001, tapIntent, piFlags);
+
+                      int smallIcon = ctx.getApplicationInfo().icon;
+                      if (smallIcon == 0) {
+                          smallIcon = android.R.drawable.ic_dialog_info;
+                      }
+
+                      NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, channelId)
+                          .setSmallIcon(smallIcon)
+                          .setContentTitle(title)
+                          .setContentText(body)
+                          .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                          .setPriority(NotificationCompat.PRIORITY_HIGH)
+                          .setDefaults(NotificationCompat.DEFAULT_ALL)
+                          .setAutoCancel(true)
+                          .setContentIntent(pendingIntent);
+
+                      nm.notify(2001, builder.build());
+
+                      JSObject res = new JSObject();
+                      res.put("sent", true);
+                      call.resolve(res);
+                  } catch (Exception e) {
+                      call.reject("Failed to show notification: " + e.getMessage());
+                  }
+              }
+
+              @PluginMethod
+              public void cancelStorageNotification(PluginCall call) {
+                  try {
+                      NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (nm != null) {
+                          nm.cancel(2001);
+                      }
+                      JSObject res = new JSObject();
+                      res.put("cancelled", true);
+                      call.resolve(res);
+                  } catch (Exception e) {
+                      call.reject("Failed to cancel notification: " + e.getMessage());
+                  }
+              }
+
+              @PluginMethod
+              public void consumePendingNotificationAction(PluginCall call) {
+                  boolean openCleaner = pendingOpenCleaner;
+                  pendingOpenCleaner = false;
+                  JSObject res = new JSObject();
+                  res.put("openCleaner", openCleaner);
+                  call.resolve(res);
+              }
+
+              @PluginMethod
+              public void shareEntries(PluginCall call) {
+                  JSArray entries = call.getArray("entries");
+                  String title = call.getString("title", "שתף");
+                  if (entries == null || entries.length() == 0) {
+                      call.reject("No entries to share");
+                      return;
+                  }
+
+                  try {
+                      ArrayList<Uri> uris = new ArrayList<>();
+                      ArrayList<String> mimes = new ArrayList<>();
+
+                      for (int i = 0; i < entries.length(); i++) {
+                          JSONObject obj = entries.optJSONObject(i);
+                          if (obj == null) continue;
+                          String rawPath = obj.optString("path", "");
+                          String rawUri = obj.optString("uri", "");
+                          File file = resolveDeviceFile(rawPath, rawUri);
+                          if (file == null || !file.exists() || file.isDirectory()) continue;
+                          Uri contentUri = getContentUri(file);
+                          uris.add(contentUri);
+
+                          String mime = "*/*";
+                          String name = file.getName();
+                          int dot = name.lastIndexOf('.');
+                          if (dot > 0 && dot < name.length() - 1) {
+                              String ext = name.substring(dot + 1).toLowerCase();
+                              String detected = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+                              if (detected != null && !detected.isEmpty()) {
+                                  mime = detected;
+                              }
+                          }
+                          mimes.add(mime);
+                      }
+
+                      if (uris.isEmpty()) {
+                          JSObject res = new JSObject();
+                          res.put("shared", false);
+                          call.resolve(res);
+                          return;
+                      }
+
+                      String finalMime = "*/*";
+                      if (mimes.size() == 1) {
+                          finalMime = mimes.get(0);
+                      } else if (!mimes.isEmpty()) {
+                          String firstMajor = mimes.get(0).contains("/") ? mimes.get(0).split("/")[0] : "*";
+                          boolean allSameMajor = !"*".equals(firstMajor);
+                          for (String m : mimes) {
+                              if (!m.startsWith(firstMajor + "/")) {
+                                  allSameMajor = false;
+                                  break;
+                              }
+                          }
+                          if (allSameMajor) {
+                              finalMime = firstMajor + "/*";
+                          }
+                      }
+
+                      Intent shareIntent;
+                      if (uris.size() == 1) {
+                          shareIntent = new Intent(Intent.ACTION_SEND);
+                          shareIntent.setType(finalMime);
+                          shareIntent.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+                          shareIntent.setClipData(ClipData.newRawUri("", uris.get(0)));
+                      } else {
+                          shareIntent = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                          shareIntent.setType(finalMime);
+                          shareIntent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+                          ClipData clipData = ClipData.newRawUri("", uris.get(0));
+                          for (int i = 1; i < uris.size(); i++) {
+                              clipData.addItem(new ClipData.Item(uris.get(i)));
+                          }
+                          shareIntent.setClipData(clipData);
+                      }
+                      shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+                      Intent chooser = Intent.createChooser(shareIntent, title);
+                      chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                      if (getActivity() != null) {
+                          getActivity().startActivity(chooser);
+                      } else {
+                          chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          getContext().startActivity(chooser);
+                      }
+
+                      JSObject res = new JSObject();
+                      res.put("shared", true);
+                      call.resolve(res);
+                  } catch (Exception e) {
+                      call.reject("Failed to share entries: " + e.getMessage());
+                  }
+              }
           }
           `;
 
@@ -774,7 +975,15 @@ jobs:
                   registerPlugin(NativeFilePlugin.class);
                   super.onCreate(savedInstanceState);
                   applyWhiteStatusBar();
+                  handleNotificationIntent(getIntent());
                   requestStoragePermissionsImmediately();
+              }
+
+              @Override
+              protected void onNewIntent(Intent intent) {
+                  super.onNewIntent(intent);
+                  setIntent(intent);
+                  handleNotificationIntent(intent);
               }
 
               @Override
@@ -790,6 +999,21 @@ jobs:
                   super.onRequestPermissionsResult(requestCode, permissions, grantResults);
                   if (requestCode == STORAGE_PERMISSION_REQUEST_CODE) {
                       notifyWebViewStorageUpdate();
+                  }
+              }
+
+              private void handleNotificationIntent(Intent intent) {
+                  if (intent != null && intent.getBooleanExtra("open_cleaner", false)) {
+                      intent.removeExtra("open_cleaner");
+                      NativeFilePlugin.pendingOpenCleaner = true;
+                      if (getBridge() != null && getBridge().getWebView() != null) {
+                          getBridge().getWebView().post(() ->
+                              getBridge().getWebView().evaluateJavascript(
+                                  "window.dispatchEvent(new Event('openCleanerFromNotification'))",
+                                  null
+                              )
+                          );
+                      }
                   }
               }
 
@@ -851,6 +1075,9 @@ jobs:
                       }
                       if (checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                           needed.add(Manifest.permission.READ_MEDIA_AUDIO);
+                      }
+                      if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                          needed.add(Manifest.permission.POST_NOTIFICATIONS);
                       }
                       if (!needed.isEmpty() && !hasPromptedRuntimeThisSession) {
                           hasPromptedRuntimeThisSession = true;

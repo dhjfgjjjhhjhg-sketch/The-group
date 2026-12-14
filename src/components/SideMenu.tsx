@@ -1,5 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { Smartphone } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  GripVertical,
+  Minus,
+  Pencil,
+  Plus,
+  Smartphone,
+} from 'lucide-react';
 import { CategoryId, CategoryMeta, HOME_CATEGORIES, SectionId } from '../data/filesData';
 import { Translations } from '../i18n/translations';
 import { DeviceStorageStats, formatStorageSize } from '../utils/fileScanner';
@@ -24,6 +33,10 @@ interface SideMenuProps {
   onOpen: () => void;
   onClose: () => void;
   onSelectSection: (section: SectionId) => void;
+  onHideCategory: (id: CategoryId) => void;
+  onRestoreCategory: (id: CategoryId) => void;
+  onReorderCategories: (newOrder: CategoryId[]) => void;
+  onResetCategories: () => void;
 }
 
 interface DragState {
@@ -50,7 +63,7 @@ const INITIAL_DRAG: DragState = {
   lastX: 0,
   lastTime: 0,
   velocityX: 0,
-  width: 250,
+  width: 268,
   lockedAxis: 'none',
   didDrag: false,
   minHorizontalTrigger: 12,
@@ -67,6 +80,10 @@ export function SideMenu({
   onOpen,
   onClose,
   onSelectSection,
+  onHideCategory,
+  onRestoreCategory,
+  onReorderCategories,
+  onResetCategories,
 }: SideMenuProps) {
   const drawerRef = useRef<HTMLElement | null>(null);
   const backdropRef = useRef<HTMLDivElement | null>(null);
@@ -77,8 +94,32 @@ export function SideMenu({
   const isRtlRef = useRef(isRtl);
   isRtlRef.current = isRtl;
 
+  const [isManagingFolders, setIsManagingFolders] = useState(false);
+  const [draggingId, setDraggingId] = useState<CategoryId | null>(null);
+
+  const rowRefs = useRef<Partial<Record<CategoryId, HTMLDivElement | null>>>({});
+  const activeReorderRef = useRef<{ id: CategoryId; pointerId: number } | null>(null);
+
+  const orderedCategories = categoryOrder
+    .map((id) => CATEGORY_MAP[id])
+    .filter((item): item is CategoryMeta => Boolean(item));
+
+  const visibleCategories = orderedCategories.filter(
+    (item) => !hiddenCategoryIds.includes(item.id)
+  );
+  const hiddenCategories = orderedCategories.filter((item) =>
+    hiddenCategoryIds.includes(item.id)
+  );
+
+  const orderRef = useRef(categoryOrder);
+  orderRef.current = categoryOrder;
+  const visibleCategoriesRef = useRef(visibleCategories);
+  visibleCategoriesRef.current = visibleCategories;
+  const onReorderRef = useRef(onReorderCategories);
+  onReorderRef.current = onReorderCategories;
+
   const getDrawerWidth = useCallback(() => {
-    return drawerRef.current?.offsetWidth || Math.min(window.innerWidth * 0.68, 250);
+    return drawerRef.current?.offsetWidth || Math.min(window.innerWidth * 0.72, 268);
   }, []);
 
   const clearInlineStyles = useCallback(() => {
@@ -100,15 +141,27 @@ export function SideMenu({
   }, [isOpen, clearInlineStyles]);
 
   useEffect(() => {
+    if (!isOpen) {
+      setIsManagingFolders(false);
+      setDraggingId(null);
+      activeReorderRef.current = null;
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onClose();
+        if (isManagingFolders) {
+          setIsManagingFolders(false);
+        } else {
+          onClose();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, isManagingFolders, onClose]);
 
   useEffect(() => {
     const handleGlobalClickCapture = (event: MouseEvent) => {
@@ -127,6 +180,10 @@ export function SideMenu({
       if (event.pointerType === 'mouse' && event.button !== 0) return;
 
       const target = event.target as HTMLElement | null;
+      if (target?.closest('[data-no-drawer-drag="true"]')) {
+        return;
+      }
+
       const openState = isOpenRef.current;
 
       let minHorizontalTrigger = 12;
@@ -310,6 +367,87 @@ export function SideMenu({
     };
   }, [clearInlineStyles, getDrawerWidth, onClose, onOpen]);
 
+  // Vertical drag-to-reorder handler when in pencil edit mode
+  useEffect(() => {
+    if (!isManagingFolders) return;
+
+    const handleReorderMove = (event: PointerEvent) => {
+      const current = activeReorderRef.current;
+      if (!current || event.pointerId !== current.pointerId) return;
+
+      for (const candidate of visibleCategoriesRef.current) {
+        if (candidate.id === current.id) continue;
+        const rowEl = rowRefs.current[candidate.id];
+        if (!rowEl) continue;
+        const rect = rowEl.getBoundingClientRect();
+        if (event.clientY >= rect.top && event.clientY <= rect.bottom) {
+          const nextOrder = [...orderRef.current];
+          const fromIdx = nextOrder.indexOf(current.id);
+          const toIdx = nextOrder.indexOf(candidate.id);
+          if (fromIdx !== -1 && toIdx !== -1 && fromIdx !== toIdx) {
+            nextOrder.splice(fromIdx, 1);
+            nextOrder.splice(toIdx, 0, current.id);
+            onReorderRef.current(nextOrder);
+          }
+          break;
+        }
+      }
+    };
+
+    const handleReorderEnd = (event: PointerEvent) => {
+      const current = activeReorderRef.current;
+      if (!current || event.pointerId !== current.pointerId) return;
+      activeReorderRef.current = null;
+      setDraggingId(null);
+      document.body.style.userSelect = '';
+    };
+
+    window.addEventListener('pointermove', handleReorderMove);
+    window.addEventListener('pointerup', handleReorderEnd);
+    window.addEventListener('pointercancel', handleReorderEnd);
+
+    return () => {
+      window.removeEventListener('pointermove', handleReorderMove);
+      window.removeEventListener('pointerup', handleReorderEnd);
+      window.removeEventListener('pointercancel', handleReorderEnd);
+      activeReorderRef.current = null;
+      setDraggingId(null);
+      document.body.style.userSelect = '';
+    };
+  }, [isManagingFolders]);
+
+  const handleStartRowDrag = (
+    event: React.PointerEvent<HTMLDivElement>,
+    id: CategoryId
+  ) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.stopPropagation();
+    activeReorderRef.current = { id, pointerId: event.pointerId };
+    setDraggingId(id);
+    document.body.style.userSelect = 'none';
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(15);
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  const moveVisibleCategory = (visibleIndex: number, direction: -1 | 1) => {
+    const targetVisibleIndex = visibleIndex + direction;
+    if (targetVisibleIndex < 0 || targetVisibleIndex >= visibleCategories.length) return;
+    const movingId = visibleCategories[visibleIndex].id;
+    const targetId = visibleCategories[targetVisibleIndex].id;
+    const nextOrder = [...categoryOrder];
+    const fromIdx = nextOrder.indexOf(movingId);
+    const toIdx = nextOrder.indexOf(targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    nextOrder.splice(fromIdx, 1);
+    nextOrder.splice(toIdx, 0, movingId);
+    onReorderCategories(nextOrder);
+  };
+
   const handleBackdropClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (event.target !== backdropRef.current) return;
     if (performance.now() < suppressClickUntilRef.current) return;
@@ -322,10 +460,6 @@ export function SideMenu({
   };
 
   const closedClass = isRtl ? 'drawer-closed' : 'drawer-closed-ltr';
-
-  const visibleCategories = categoryOrder
-    .map((id) => CATEGORY_MAP[id])
-    .filter((item): item is CategoryMeta => Boolean(item) && !hiddenCategoryIds.includes(item.id));
 
   return (
     <div
@@ -349,41 +483,172 @@ export function SideMenu({
         aria-modal="true"
         aria-label={t.navMenuAria}
         style={{ touchAction: 'pan-y' }}
-        className={`relative h-full w-[68vw] max-w-[250px] bg-white dark:bg-slate-900 border-l dir-rtl:border-l-0 dir-rtl:border-r border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`relative h-full w-[72vw] max-w-[268px] bg-white dark:bg-slate-900 border-l dir-rtl:border-l-0 dir-rtl:border-r border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isOpen ? 'drawer-open pointer-events-auto shadow-2xl' : `${closedClass} pointer-events-none shadow-none`
         }`}
       >
-        <div className="h-16 px-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center shrink-0">
-          <span className="text-lg font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
+        <div className="h-16 px-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between shrink-0">
+          <span className="text-lg font-semibold text-slate-900 dark:text-slate-100 tracking-tight truncate min-w-0 flex-1 mr-2 dir-rtl:mr-0 dir-rtl:ml-2">
             {t.appTitle}
           </span>
+
+          <div className="flex items-center shrink-0">
+            {isManagingFolders && (
+              <button
+                type="button"
+                data-no-drawer-drag="true"
+                onClick={onResetCategories}
+                aria-label={t.resetDefault}
+                className="h-9 px-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer focus:outline-none shrink-0 mr-2 dir-rtl:mr-0 dir-rtl:ml-2"
+              >
+                {t.resetDefault}
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-no-drawer-drag="true"
+              onClick={() => setIsManagingFolders((prev) => !prev)}
+              aria-label={isManagingFolders ? t.done : t.editFolders}
+              aria-pressed={isManagingFolders}
+              title={isManagingFolders ? t.done : t.editFolders}
+              className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer focus:outline-none shrink-0 ${
+                isManagingFolders
+                  ? 'bg-blue-600 text-white shadow-sm hover:bg-blue-700'
+                  : 'bg-slate-100/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-slate-700'
+              }`}
+            >
+              {isManagingFolders ? (
+                <Check className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
+              ) : (
+                <Pencil className="w-4 h-4" strokeWidth={2.1} aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
 
         <nav
           style={{ touchAction: 'pan-y' }}
-          className="flex-1 overflow-y-auto p-3.5 pb-5 flex flex-col justify-between gap-4"
+          className="flex-1 overflow-y-auto p-3.5 pb-5 flex flex-col justify-between"
         >
-          <div className="space-y-1.5">
-            {visibleCategories.map((category) => {
-              const isActive = activeSection === category.id;
-              return (
-                <button
-                  key={category.id}
-                  type="button"
-                  onClick={() => handleNavigate(category.id)}
-                  className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border flex items-center text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
-                    isActive
-                      ? `${category.accentBg} ${category.accentBorder} text-slate-900 dark:text-slate-100`
-                      : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <div className="w-full text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                    {t.sections[category.id]}
+          {isManagingFolders ? (
+            <div data-no-drawer-drag="true" className="mb-4">
+              <div className="space-y-1.5">
+                {visibleCategories.map((category, index) => {
+                  const isDragging = draggingId === category.id;
+                  const categoryTitle = t.sections[category.id];
+                  return (
+                    <div
+                      key={category.id}
+                      ref={(node) => {
+                        rowRefs.current[category.id] = node;
+                      }}
+                      className={`w-full min-h-[44px] px-2 py-1.5 rounded-xl border flex items-center transition-colors ${
+                        isDragging
+                          ? 'bg-blue-50/90 dark:bg-blue-950/50 border-blue-400 dark:border-blue-600 ring-2 ring-blue-500/50'
+                          : `${category.accentBg} ${category.accentBorder}`
+                      }`}
+                    >
+                      <div
+                        role="button"
+                        tabIndex={-1}
+                        aria-label={t.reorder}
+                        onPointerDown={(e) => handleStartRowDrag(e, category.id)}
+                        style={{ touchAction: 'none' }}
+                        className="w-7 h-8 flex items-center justify-center text-slate-500 dark:text-slate-400 cursor-grab active:cursor-grabbing shrink-0 mr-1 dir-rtl:mr-0 dir-rtl:ml-1"
+                      >
+                        <GripVertical className="w-4 h-4" aria-hidden="true" />
+                      </div>
+
+                      <div className="flex-1 min-w-0 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 truncate mr-1.5 dir-rtl:mr-0 dir-rtl:ml-1.5">
+                        {categoryTitle}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => moveVisibleCategory(index, -1)}
+                        disabled={index === 0}
+                        aria-label={t.moveUp}
+                        className="w-7 h-7 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 disabled:opacity-30 hover:bg-white dark:hover:bg-slate-800 shrink-0 mr-1 dir-rtl:mr-0 dir-rtl:ml-1 cursor-pointer focus:outline-none"
+                      >
+                        <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => moveVisibleCategory(index, 1)}
+                        disabled={index === visibleCategories.length - 1}
+                        aria-label={t.moveDown}
+                        className="w-7 h-7 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 disabled:opacity-30 hover:bg-white dark:hover:bg-slate-800 shrink-0 mr-1 dir-rtl:mr-0 dir-rtl:ml-1 cursor-pointer focus:outline-none"
+                      >
+                        <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onHideCategory(category.id)}
+                        aria-label={t.removeCategory(categoryTitle)}
+                        className="w-7 h-7 rounded-lg bg-rose-600 text-white flex items-center justify-center hover:bg-rose-700 shrink-0 cursor-pointer focus:outline-none"
+                      >
+                        <Minus className="w-3.5 h-3.5" strokeWidth={2.5} aria-hidden="true" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {hiddenCategories.length > 0 && (
+                <div className="mt-4 pt-3 border-t border-slate-200/80 dark:border-slate-800">
+                  <p className="px-1.5 mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    {t.hiddenFolders}
+                  </p>
+                  <div className="space-y-1.5">
+                    {hiddenCategories.map((category) => {
+                      const categoryTitle = t.sections[category.id];
+                      return (
+                        <button
+                          key={category.id}
+                          type="button"
+                          onClick={() => onRestoreCategory(category.id)}
+                          aria-label={t.restoreCategory(categoryTitle)}
+                          className={`w-full min-h-[44px] px-3 py-2 rounded-xl border ${category.accentBg} ${category.accentBorder} opacity-85 hover:opacity-100 flex items-center justify-between text-left dir-rtl:text-right transition-opacity cursor-pointer focus:outline-none`}
+                        >
+                          <span className="flex-1 min-w-0 text-sm font-semibold text-slate-900 dark:text-slate-100 truncate mr-2 dir-rtl:mr-0 dir-rtl:ml-2">
+                            {categoryTitle}
+                          </span>
+                          <span className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                            <Plus className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
-                </button>
-              );
-            })}
-          </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-1.5 mb-4">
+              {visibleCategories.map((category) => {
+                const isActive = activeSection === category.id;
+                return (
+                  <button
+                    key={category.id}
+                    type="button"
+                    onClick={() => handleNavigate(category.id)}
+                    className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border flex items-center text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
+                      isActive
+                        ? `${category.accentBg} ${category.accentBorder} text-slate-900 dark:text-slate-100`
+                        : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <div className="w-full text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                      {t.sections[category.id]}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-1.5">
             <div className="pt-0.5 pb-0.5 px-1.5">
@@ -401,8 +666,8 @@ export function SideMenu({
                   : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+              <div className="flex items-center">
+                <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0 mr-3 dir-rtl:mr-0 dir-rtl:ml-3">
                   <Smartphone className="w-4 h-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -448,8 +713,8 @@ export function SideMenu({
                   : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0">
+              <div className="flex items-center">
+                <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0 mr-3 dir-rtl:mr-0 dir-rtl:ml-3">
                   <SdCardIcon className="w-4 h-4" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -491,3 +756,4 @@ export function SideMenu({
     </div>
   );
 }
+

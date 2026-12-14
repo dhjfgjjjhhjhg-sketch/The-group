@@ -108,6 +108,25 @@ interface NativeFileActionsPlugin {
     phone?: StorageVolumeStats;
     sd?: StorageVolumeStats;
   }>;
+  showStorageNotification?: (options: {
+    title: string;
+    body: string;
+  }) => Promise<{
+    sent?: boolean;
+    needsPermission?: boolean;
+  }>;
+  cancelStorageNotification?: () => Promise<{
+    cancelled?: boolean;
+  }>;
+  consumePendingNotificationAction?: () => Promise<{
+    openCleaner?: boolean;
+  }>;
+  shareEntries?: (options: {
+    entries: { path: string; uri?: string; name?: string }[];
+    title?: string;
+  }) => Promise<{
+    shared?: boolean;
+  }>;
 }
 
 export interface StorageVolumeStats {
@@ -1524,4 +1543,118 @@ export async function transferEntryToFolder(
   }
 
   throw new Error('Operation not supported');
+}
+
+export async function sendPhoneStorageNotification(
+  title: string,
+  body: string
+): Promise<boolean> {
+  try {
+    const res = await callNativeAction<{ sent?: boolean; needsPermission?: boolean }>(
+      'showStorageNotification',
+      { title, body }
+    );
+    if (res !== null) {
+      return Boolean(res.sent);
+    }
+  } catch {
+    // Fallback to Web Notification API below
+  }
+
+  if (typeof window !== 'undefined' && 'Notification' in window) {
+    try {
+      if (Notification.permission === 'granted') {
+        new Notification(title, { body });
+        return true;
+      }
+      if (Notification.permission === 'default') {
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted') {
+          new Notification(title, { body });
+          return true;
+        }
+      }
+    } catch {
+      // ignore notification errors in restricted webviews
+    }
+  }
+
+  return false;
+}
+
+export async function cancelPhoneStorageNotification(): Promise<void> {
+  try {
+    await callNativeAction('cancelStorageNotification', {});
+  } catch {
+    // ignore
+  }
+}
+
+export async function consumePendingNotificationAction(): Promise<boolean> {
+  try {
+    const res = await callNativeAction<{ openCleaner?: boolean }>(
+      'consumePendingNotificationAction',
+      {}
+    );
+    return Boolean(res?.openCleaner);
+  } catch {
+    return false;
+  }
+}
+
+export async function shareEntriesOnDevice(
+  entries: FileEntry[],
+  title: string
+): Promise<'shared' | 'unsupported'> {
+  const shareableFiles = entries.filter((entry) => entry.kind !== 'folder' && !entry.isInsideZip);
+  if (shareableFiles.length === 0) {
+    return 'unsupported';
+  }
+
+  try {
+    const res = await callNativeAction<{ shared?: boolean }>('shareEntries', {
+      entries: shareableFiles.map((item) => ({
+        path: item.path,
+        uri: item.uri,
+        name: item.name,
+      })),
+      title,
+    });
+    if (res?.shared) {
+      return 'shared';
+    }
+  } catch {
+    // Fallback to Web Share API below
+  }
+
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      const files = shareableFiles
+        .map((item) => item.file)
+        .filter((f): f is File => Boolean(f));
+
+      if (files.length > 0 && typeof navigator.canShare === 'function') {
+        if (navigator.canShare({ files })) {
+          await navigator.share({
+            files,
+            title,
+          });
+          return 'shared';
+        }
+      }
+
+      const namesText = shareableFiles.map((f) => f.name).join(', ');
+      await navigator.share({
+        title,
+        text: namesText,
+      });
+      return 'shared';
+    } catch (error: unknown) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return 'shared';
+      }
+    }
+  }
+
+  return 'unsupported';
 }
