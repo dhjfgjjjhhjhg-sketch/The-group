@@ -22,6 +22,7 @@ import {
   Mic,
   Music,
   Pencil,
+  Search,
   Share2,
   Smartphone,
   Star,
@@ -80,15 +81,23 @@ interface FilesBrowserViewProps {
     mode: 'move' | 'copy'
   ) => Promise<void>;
   onShareEntries: (entries: FileEntry[]) => Promise<void>;
+  emptyMessage?: string;
+  isSearching?: boolean;
 }
 
 function EmptySectionIcon({
   section,
   isSubfolder,
+  isSearching,
 }: {
   section: BrowserSectionId;
   isSubfolder: boolean;
+  isSearching?: boolean;
 }) {
+  if (isSearching) {
+    return <Search className="w-12 h-12 text-slate-400/80" strokeWidth={1.75} aria-hidden="true" />;
+  }
+
   if (isSubfolder) {
     return <Folder className="w-12 h-12 text-amber-500/80" strokeWidth={1.75} aria-hidden="true" />;
   }
@@ -171,6 +180,37 @@ function getKindLabel(kind: FileKind, t: Translations): string {
   return t.kindLabels[kind] ?? t.kindLabels.default;
 }
 
+function isDocumentEntry(entry: FileEntry, activeSection?: BrowserSectionId): boolean {
+  if (entry.kind === 'folder' || entry.isInsideZip) return false;
+  if (entry.kind === 'pdf' || entry.kind === 'doc') return true;
+  if (activeSection === 'documents') return true;
+  const name = entry.name.toLowerCase();
+  const dot = name.lastIndexOf('.');
+  if (dot > 0 && dot < name.length - 1) {
+    const ext = name.slice(dot + 1);
+    const docExtensions = [
+      'pdf',
+      'doc',
+      'docx',
+      'txt',
+      'rtf',
+      'odt',
+      'xls',
+      'xlsx',
+      'ppt',
+      'pptx',
+      'csv',
+      'md',
+      'epub',
+      'json',
+      'log',
+      'tsv',
+    ];
+    if (docExtensions.includes(ext)) return true;
+  }
+  return false;
+}
+
 export function FilesBrowserView({
   t,
   isRtl,
@@ -206,9 +246,12 @@ export function FilesBrowserView({
   onExtractZip,
   onTransferEntries,
   onShareEntries,
+  emptyMessage,
+  isSearching,
 }: FilesBrowserViewProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [selectedItems, setSelectedItems] = useState<FileEntry[]>([]);
+  const [documentToOpen, setDocumentToOpen] = useState<FileEntry | null>(null);
 
   const [showNewFolderModal, setShowNewFolderModal] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
@@ -231,6 +274,7 @@ export function FilesBrowserView({
 
   useEffect(() => {
     setSelectedItems([]);
+    setDocumentToOpen(null);
     setShowEditSheet(false);
     setShowRenameModal(false);
     setShowDeleteModal(false);
@@ -329,6 +373,11 @@ export function FilesBrowserView({
 
     if (entry.kind === 'audio' && !entry.isInsideZip) {
       await onTapAudio(entry);
+      return;
+    }
+
+    if (isDocumentEntry(entry, activeSection)) {
+      setDocumentToOpen(entry);
       return;
     }
 
@@ -547,9 +596,9 @@ export function FilesBrowserView({
 
       {items.length === 0 ? (
         <div className="py-16 sm:py-24 px-4 text-center flex flex-col items-center justify-center">
-          <EmptySectionIcon section={activeSection} isSubfolder={isSubfolder} />
+          <EmptySectionIcon section={activeSection} isSubfolder={isSubfolder} isSearching={isSearching} />
           <p className="text-base font-medium text-slate-700 dark:text-slate-300 mt-3.5">
-            {t.emptyFolder}
+            {emptyMessage || t.emptyFolder}
           </p>
         </div>
       ) : layoutMode === 'grid' ? (
@@ -992,19 +1041,19 @@ export function FilesBrowserView({
                 ? t.deleteConfirmMessage(actionItem.name)
                 : t.deleteConfirmMultiple(editableSelected.length)}
             </p>
-            <div className="flex gap-2.5">
+            <div className="flex pt-1">
               <button
                 type="button"
                 disabled={isBusy}
                 onClick={handleConfirmDelete}
-                className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer focus:outline-none"
+                className="flex-1 min-h-[44px] px-4 py-2 mr-2.5 dir-rtl:mr-0 dir-rtl:ml-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer focus:outline-none flex items-center justify-center"
               >
                 {t.deleteAction}
               </button>
               <button
                 type="button"
                 onClick={() => setShowDeleteModal(false)}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium cursor-pointer focus:outline-none"
+                className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium cursor-pointer focus:outline-none flex items-center justify-center"
               >
                 {t.cancel}
               </button>
@@ -1143,6 +1192,139 @@ export function FilesBrowserView({
         />
       )}
 
+      {documentToOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="document-open-title"
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200"
+          onClick={() => setDocumentToOpen(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-800 p-5 space-y-4 max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className={`w-12 h-12 rounded-2xl ${getKindBg(
+                    documentToOpen.kind
+                  )} flex items-center justify-center shrink-0`}
+                >
+                  <FileTypeIcon kind={documentToOpen.kind} className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <h3
+                    id="document-open-title"
+                    className="font-semibold text-slate-900 dark:text-slate-100 text-base sm:text-lg leading-tight truncate"
+                  >
+                    {documentToOpen.name}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {t.openDocumentSubtitle}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDocumentToOpen(null)}
+                aria-label={t.close}
+                className="icon-btn w-9 h-9 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 pt-1">
+              {/* Option 1: Phone Apps */}
+              <button
+                type="button"
+                onClick={async () => {
+                  const target = documentToOpen;
+                  setDocumentToOpen(null);
+                  await onOpenWithApp(target);
+                }}
+                className="w-full p-3.5 rounded-2xl bg-blue-50/70 hover:bg-blue-100/70 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 border border-blue-200/80 dark:border-blue-800/60 flex items-center text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none group"
+              >
+                <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 mr-3.5 dir-rtl:mr-0 dir-rtl:ml-3.5 shadow-sm group-hover:scale-105 transition-transform">
+                  <Smartphone className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-sm text-blue-900 dark:text-blue-100">
+                      {t.openWithPhoneApps}
+                    </span>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-200/80 dark:bg-blue-800/70 text-blue-800 dark:text-blue-200">
+                      {isRtl ? 'מומלץ' : 'Recommended'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-blue-700/80 dark:text-blue-300/80 mt-0.5 line-clamp-2">
+                    {t.openWithPhoneAppsDesc}
+                  </p>
+                </div>
+                <ExternalLink className="w-4 h-4 text-blue-500 shrink-0 ml-2 dir-rtl:ml-0 dir-rtl:mr-2" aria-hidden="true" />
+              </button>
+
+              {/* Option 2: In-app preview & details */}
+              <button
+                type="button"
+                onClick={() => {
+                  const target = documentToOpen;
+                  setDocumentToOpen(null);
+                  onSelectFile(target);
+                }}
+                className="w-full p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/70 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/60 flex items-center text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none"
+              >
+                <div className="w-10 h-10 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 mr-3.5 dir-rtl:mr-0 dir-rtl:ml-3.5">
+                  <FileText className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <span className="font-semibold text-sm text-slate-900 dark:text-slate-100 block">
+                    {t.inAppPreview}
+                  </span>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                    {t.inAppPreviewDesc}
+                  </p>
+                </div>
+              </button>
+
+              {/* Option 3: Share */}
+              <button
+                type="button"
+                onClick={async () => {
+                  const target = documentToOpen;
+                  setDocumentToOpen(null);
+                  await onShareEntries([target]);
+                }}
+                className="w-full p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/70 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/60 flex items-center text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none"
+              >
+                <div className="w-10 h-10 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 mr-3.5 dir-rtl:mr-0 dir-rtl:ml-3.5">
+                  <Share2 className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <span className="font-semibold text-sm text-slate-900 dark:text-slate-100 block">
+                    {t.shareDocumentOption}
+                  </span>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                    {t.shareDocumentOptionDesc}
+                  </p>
+                </div>
+              </button>
+            </div>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setDocumentToOpen(null)}
+                className="w-full py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus:outline-none"
+              >
+                {t.cancel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {selectedFile && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/40 backdrop-blur-[2px]"
@@ -1271,14 +1453,29 @@ export function FilesBrowserView({
                   {t.openFileAction}
                 </button>
               )}
+              {selectedFile.kind !== 'folder' && !selectedFile.isInsideZip && selectedFile.kind !== 'apk' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const f = selectedFile;
+                    onCloseFileModal();
+                    void onOpenWithApp(f);
+                  }}
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium text-center transition-colors focus:outline-none flex items-center justify-center gap-2"
+                >
+                  <Smartphone className="w-4 h-4" aria-hidden="true" />
+                  <span>{t.openWithApp}</span>
+                </button>
+              )}
               {previewUrl && selectedFile.kind !== 'apk' && (
                 <a
                   href={previewUrl}
                   download={selectedFile.name}
                   onClick={() => onTouchFile?.(selectedFile)}
-                  className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium text-center transition-colors focus:outline-none flex items-center justify-center"
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-sm font-medium text-center transition-colors focus:outline-none flex items-center justify-center gap-2"
                 >
-                  {t.openFileAction}
+                  <Download className="w-4 h-4" aria-hidden="true" />
+                  <span>{t.openFileAction}</span>
                 </a>
               )}
               <button

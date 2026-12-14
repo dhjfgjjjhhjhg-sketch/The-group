@@ -1564,13 +1564,21 @@ export async function sendPhoneStorageNotification(
   if (typeof window !== 'undefined' && 'Notification' in window) {
     try {
       if (Notification.permission === 'granted') {
-        new Notification(title, { body });
+        new Notification(title, {
+          body,
+          icon: '/app-icon.svg',
+          badge: '/app-icon.svg',
+        });
         return true;
       }
       if (Notification.permission === 'default') {
         const perm = await Notification.requestPermission();
         if (perm === 'granted') {
-          new Notification(title, { body });
+          new Notification(title, {
+            body,
+            icon: '/app-icon.svg',
+            badge: '/app-icon.svg',
+          });
           return true;
         }
       }

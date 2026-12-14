@@ -258,33 +258,101 @@ export function HomeView({
   return (
     <section
       aria-label={t.homeSectionAria}
-      className="flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain px-1 sm:px-2 py-2 sm:py-4"
+      className="flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain flex flex-col px-1 sm:px-2 pt-2 pb-[calc(0.25rem+env(safe-area-inset-bottom))] sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
     >
-      <div
-        className={`grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 w-full ${
-          isEditMode
-            ? 'gap-x-1.5 gap-y-5 sm:gap-x-2.5 sm:gap-y-6 pt-2'
-            : 'gap-1.5 sm:gap-2.5'
-        }`}
-      >
-        {visibleCategories.map((category) => {
-          const categoryTitle = t.sections[category.id];
+      <div className="w-full mt-auto">
+        <div
+          className={`grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 w-full ${
+            isEditMode
+              ? 'gap-x-1.5 gap-y-5 sm:gap-x-2.5 sm:gap-y-6 pt-2'
+              : 'gap-1.5 sm:gap-2.5'
+          }`}
+        >
+          {visibleCategories.map((category) => {
+            const categoryTitle = t.sections[category.id];
 
-          if (isEditMode) {
+            if (isEditMode) {
+              return (
+                <div key={category.id} className="relative w-full pb-[100%]">
+                  <div
+                    className={`absolute inset-0 w-full h-full p-2.5 sm:p-3 ${category.accentBg} border ${category.accentBorder} rounded-lg flex flex-col items-center justify-between gap-1.5`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onHideCategory(category.id)}
+                      aria-label={t.removeCategory(categoryTitle)}
+                      className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-10 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-rose-600 text-white shadow-md shadow-rose-950/20 flex items-center justify-center hover:bg-rose-700 cursor-pointer focus:outline-none"
+                    >
+                      <Minus className="w-4 h-4" strokeWidth={2.75} aria-hidden="true" />
+                    </button>
+
+                    <div
+                      className={`flex-1 w-full ${category.accentText} flex items-center justify-center`}
+                    >
+                      <CategorySymbol id={category.id} />
+                    </div>
+
+                    <span className="w-full truncate text-[11px] min-[380px]:text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0">
+                      {categoryTitle}
+                    </span>
+                  </div>
+                </div>
+              );
+            }
+
+            if (isReorderMode) {
+              const isDragging = dragState?.id === category.id;
+              const isHolding = holdingId === category.id;
+
+              return (
+                <div
+                  key={category.id}
+                  ref={(node) => {
+                    cardRefs.current[category.id] = node;
+                  }}
+                  data-reorder-tile="true"
+                  onPointerDown={(e) => handleTilePointerDown(e, category.id)}
+                  onContextMenu={(e) => e.preventDefault()}
+                  style={{ touchAction: 'none', userSelect: 'none' }}
+                  className="relative w-full pb-[100%]"
+                >
+                  <div
+                    className={
+                      isDragging
+                        ? 'absolute inset-0 w-full h-full rounded-lg border-2 border-dashed border-blue-400/80 dark:border-blue-500/70 bg-blue-50/40 dark:bg-blue-950/20'
+                        : `absolute inset-0 w-full h-full p-2.5 sm:p-3 ${category.accentBg} border ${category.accentBorder} rounded-lg flex flex-col items-center justify-between gap-1.5 cursor-grab active:cursor-grabbing transition-transform duration-150 ${
+                            isHolding
+                              ? 'scale-[0.96] ring-2 ring-blue-500/70'
+                              : 'ring-1 ring-slate-300/60 dark:ring-slate-600/60'
+                          }`
+                    }
+                  >
+                    {!isDragging && (
+                      <>
+                        <div
+                          className={`flex-1 w-full ${category.accentText} flex items-center justify-center pointer-events-none`}
+                        >
+                          <CategorySymbol id={category.id} />
+                        </div>
+
+                        <span className="w-full truncate text-[11px] min-[380px]:text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0 pointer-events-none">
+                          {categoryTitle}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            }
+
             return (
               <div key={category.id} className="relative w-full pb-[100%]">
-                <div
-                  className={`absolute inset-0 w-full h-full p-2.5 sm:p-3 ${category.accentBg} border ${category.accentBorder} rounded-lg flex flex-col items-center justify-between gap-1.5`}
+                <button
+                  type="button"
+                  data-home-tile="true"
+                  onClick={() => onSelectCategory(category.id)}
+                  className={`absolute inset-0 w-full h-full p-2.5 sm:p-3 ${category.accentBg} border ${category.accentBorder} rounded-lg flex flex-col items-center justify-between gap-1.5 transition-colors duration-100 cursor-pointer focus:outline-none`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => onHideCategory(category.id)}
-                    aria-label={t.removeCategory(categoryTitle)}
-                    className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-10 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-rose-600 text-white shadow-md shadow-rose-950/20 flex items-center justify-center hover:bg-rose-700 cursor-pointer focus:outline-none"
-                  >
-                    <Minus className="w-4 h-4" strokeWidth={2.75} aria-hidden="true" />
-                  </button>
-
                   <div
                     className={`flex-1 w-full ${category.accentText} flex items-center justify-center`}
                   >
@@ -294,118 +362,52 @@ export function HomeView({
                   <span className="w-full truncate text-[11px] min-[380px]:text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0">
                     {categoryTitle}
                   </span>
-                </div>
+                </button>
               </div>
             );
-          }
+          })}
+        </div>
 
-          if (isReorderMode) {
-            const isDragging = dragState?.id === category.id;
-            const isHolding = holdingId === category.id;
+        {isEditMode && (
+          <>
+            <div className="my-6 border-t border-slate-200 dark:border-slate-800 w-full" />
 
-            return (
-              <div
-                key={category.id}
-                ref={(node) => {
-                  cardRefs.current[category.id] = node;
-                }}
-                data-reorder-tile="true"
-                onPointerDown={(e) => handleTilePointerDown(e, category.id)}
-                onContextMenu={(e) => e.preventDefault()}
-                style={{ touchAction: 'none', userSelect: 'none' }}
-                className="relative w-full pb-[100%]"
-              >
-                <div
-                  className={
-                    isDragging
-                      ? 'absolute inset-0 w-full h-full rounded-lg border-2 border-dashed border-blue-400/80 dark:border-blue-500/70 bg-blue-50/40 dark:bg-blue-950/20'
-                      : `absolute inset-0 w-full h-full p-2.5 sm:p-3 ${category.accentBg} border ${category.accentBorder} rounded-lg flex flex-col items-center justify-between gap-1.5 cursor-grab active:cursor-grabbing transition-transform duration-150 ${
-                          isHolding
-                            ? 'scale-[0.96] ring-2 ring-blue-500/70'
-                            : 'ring-1 ring-slate-300/60 dark:ring-slate-600/60'
-                        }`
-                  }
-                >
-                  {!isDragging && (
-                    <>
+            {hiddenCategories.length > 0 && (
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-x-1.5 gap-y-5 sm:gap-x-2.5 sm:gap-y-6 pt-2 w-full">
+                {hiddenCategories.map((category) => {
+                  const categoryTitle = t.sections[category.id];
+                  return (
+                    <div key={category.id} className="relative w-full pb-[100%]">
                       <div
-                        className={`flex-1 w-full ${category.accentText} flex items-center justify-center pointer-events-none`}
+                        className={`absolute inset-0 w-full h-full p-2.5 sm:p-3 ${category.accentBg} border ${category.accentBorder} rounded-lg flex flex-col items-center justify-between gap-1.5 opacity-85`}
                       >
-                        <CategorySymbol id={category.id} />
+                        <button
+                          type="button"
+                          onClick={() => onRestoreCategory(category.id)}
+                          aria-label={t.restoreCategory(categoryTitle)}
+                          className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-10 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 shadow-md flex items-center justify-center hover:bg-slate-900 dark:hover:bg-white cursor-pointer focus:outline-none"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={2.25} aria-hidden="true" />
+                        </button>
+
+                        <div
+                          className={`flex-1 w-full ${category.accentText} flex items-center justify-center`}
+                        >
+                          <CategorySymbol id={category.id} />
+                        </div>
+
+                        <span className="w-full truncate text-[11px] min-[380px]:text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0">
+                          {categoryTitle}
+                        </span>
                       </div>
-
-                      <span className="w-full truncate text-[11px] min-[380px]:text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0 pointer-events-none">
-                        {categoryTitle}
-                      </span>
-                    </>
-                  )}
-                </div>
-              </div>
-            );
-          }
-
-          return (
-            <div key={category.id} className="relative w-full pb-[100%]">
-              <button
-                type="button"
-                data-home-tile="true"
-                onClick={() => onSelectCategory(category.id)}
-                className={`absolute inset-0 w-full h-full p-2.5 sm:p-3 ${category.accentBg} border ${category.accentBorder} rounded-lg flex flex-col items-center justify-between gap-1.5 transition-colors duration-100 cursor-pointer focus:outline-none`}
-              >
-                <div
-                  className={`flex-1 w-full ${category.accentText} flex items-center justify-center`}
-                >
-                  <CategorySymbol id={category.id} />
-                </div>
-
-                <span className="w-full truncate text-[11px] min-[380px]:text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0">
-                  {categoryTitle}
-                </span>
-              </button>
-            </div>
-          );
-        })}
-      </div>
-
-      {isEditMode && (
-        <>
-          <div className="my-6 border-t border-slate-200 dark:border-slate-800 w-full" />
-
-          {hiddenCategories.length > 0 && (
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-x-1.5 gap-y-5 sm:gap-x-2.5 sm:gap-y-6 pt-2 w-full">
-              {hiddenCategories.map((category) => {
-                const categoryTitle = t.sections[category.id];
-                return (
-                  <div key={category.id} className="relative w-full pb-[100%]">
-                    <div
-                      className={`absolute inset-0 w-full h-full p-2.5 sm:p-3 ${category.accentBg} border ${category.accentBorder} rounded-lg flex flex-col items-center justify-between gap-1.5 opacity-85`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onRestoreCategory(category.id)}
-                        aria-label={t.restoreCategory(categoryTitle)}
-                        className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-10 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 shadow-md flex items-center justify-center hover:bg-slate-900 dark:hover:bg-white cursor-pointer focus:outline-none"
-                      >
-                        <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={2.25} aria-hidden="true" />
-                      </button>
-
-                      <div
-                        className={`flex-1 w-full ${category.accentText} flex items-center justify-center`}
-                      >
-                        <CategorySymbol id={category.id} />
-                      </div>
-
-                      <span className="w-full truncate text-[11px] min-[380px]:text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 text-center leading-tight shrink-0">
-                        {categoryTitle}
-                      </span>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </>
-      )}
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </div>
 
       {dragState && draggedCategory && (
         <div

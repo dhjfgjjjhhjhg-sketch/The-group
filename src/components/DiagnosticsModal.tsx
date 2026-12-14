@@ -84,8 +84,11 @@ export function DiagnosticsModal({
     });
   };
 
+  const allSelected =
+    cleanableItems.length > 0 &&
+    cleanableItems.every((item) => selectedIds.has(item.entry.id));
+
   const handleSelectAll = () => {
-    const allSelected = cleanableItems.length > 0 && cleanableItems.every((item) => selectedIds.has(item.entry.id));
     if (allSelected) {
       setSelectedIds(new Set());
     } else {
@@ -129,7 +132,7 @@ export function DiagnosticsModal({
     >
       {/* Top Header */}
       <div className="px-4 h-16 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center min-w-0">
           <h2 className="text-lg font-semibold tracking-tight truncate">
             {t.checkAppDiagnostics}
           </h2>
@@ -147,9 +150,9 @@ export function DiagnosticsModal({
       {/* Subheader Toolbar: Selected Count & Select All */}
       <div
         dir={isRtl ? 'rtl' : 'ltr'}
-        className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/40 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0"
+        className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/40 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between shrink-0"
       >
-        <div className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 truncate">
+        <div className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 truncate mr-2 dir-rtl:mr-0 dir-rtl:ml-2">
           <span>נבחרו {selectedCount} פריטים</span>
           {selectedBytes > 0 && (
             <span className="tabular-nums font-semibold text-blue-600 dark:text-blue-400 ms-1.5">
@@ -160,18 +163,30 @@ export function DiagnosticsModal({
 
         <button
           type="button"
+          disabled={cleanableItems.length === 0}
           onClick={handleSelectAll}
-          className="text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1.5"
+          aria-pressed={allSelected}
+          className="text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 no-underline cursor-pointer flex items-center py-1 px-1.5 rounded-lg active:bg-blue-50 dark:active:bg-blue-950/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors focus:outline-none shrink-0"
         >
-          <CheckSquare className="w-4 h-4" />
+          {allSelected ? (
+            <CheckSquare
+              className="w-4 h-4 shrink-0 mr-1.5 dir-rtl:mr-0 dir-rtl:ml-1.5"
+              aria-hidden="true"
+            />
+          ) : (
+            <Square
+              className="w-4 h-4 shrink-0 mr-1.5 dir-rtl:mr-0 dir-rtl:ml-1.5"
+              aria-hidden="true"
+            />
+          )}
           <span>בחר הכל</span>
         </button>
       </div>
 
       {/* Success Toast */}
       {successToast && (
-        <div className="mx-4 mt-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-200 text-center flex items-center justify-center gap-2">
-          <Check className="w-4 h-4" />
+        <div className="mx-4 mt-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-200 text-center flex items-center justify-center">
+          <Check className="w-4 h-4 shrink-0 mr-2 dir-rtl:mr-0 dir-rtl:ml-2" />
           <span>{successToast}</span>
         </div>
       )}
@@ -298,12 +313,12 @@ export function DiagnosticsModal({
               </p>
             </div>
 
-            <div className="w-full flex gap-2.5 pt-1">
+            <div className="w-full flex pt-1">
               <button
                 type="button"
                 disabled={isDeleting}
                 onClick={handleConfirmDelete}
-                className="flex-1 min-h-[42px] px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2"
+                className="flex-1 min-h-[42px] px-4 mr-2.5 dir-rtl:mr-0 dir-rtl:ml-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center"
               >
                 {isDeleting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

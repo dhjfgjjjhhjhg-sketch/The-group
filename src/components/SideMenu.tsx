@@ -93,6 +93,10 @@ export function SideMenu({
   isOpenRef.current = isOpen;
   const isRtlRef = useRef(isRtl);
   isRtlRef.current = isRtl;
+  const onOpenRef = useRef(onOpen);
+  onOpenRef.current = onOpen;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const [isManagingFolders, setIsManagingFolders] = useState(false);
   const [draggingId, setDraggingId] = useState<CategoryId | null>(null);
@@ -176,19 +180,21 @@ export function SideMenu({
   }, []);
 
   useEffect(() => {
-    const handlePointerDown = (event: PointerEvent) => {
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
-
-      const target = event.target as HTMLElement | null;
+    const startGesture = (
+      clientX: number,
+      clientY: number,
+      target: HTMLElement | null,
+      pointerId: number | null
+    ) => {
       if (target?.closest('[data-no-drawer-drag="true"]')) {
         return;
       }
 
       const openState = isOpenRef.current;
 
-      let minHorizontalTrigger = 12;
+      let minHorizontalTrigger = 7;
       if (!openState) {
-        if (event.clientY <= 64) return;
+        if (clientY <= 64) return;
         if (
           target?.closest(
             '[role="dialog"], [role="menu"], [data-reorder-tile="true"], input, textarea, select'
@@ -197,17 +203,17 @@ export function SideMenu({
           return;
         }
         if (target?.closest('[data-bottom-bar="true"]')) {
-          minHorizontalTrigger = 28;
+          minHorizontalTrigger = 20;
         }
       }
 
       dragRef.current = {
         active: true,
-        pointerId: event.pointerId,
+        pointerId,
         mode: openState ? 'close' : 'open',
-        startX: event.clientX,
-        startY: event.clientY,
-        lastX: event.clientX,
+        startX: clientX,
+        startY: clientY,
+        lastX: clientX,
         lastTime: performance.now(),
         velocityX: 0,
         width: getDrawerWidth(),
@@ -217,17 +223,16 @@ export function SideMenu({
       };
     };
 
-    const handlePointerMove = (event: PointerEvent) => {
+    const moveGesture = (clientX: number, clientY: number, preventNativeScroll?: () => void) => {
       const state = dragRef.current;
       if (!state.active) return;
-      if (state.pointerId !== null && event.pointerId !== state.pointerId) return;
 
-      const dx = event.clientX - state.startX;
-      const dy = event.clientY - state.startY;
+      const dx = clientX - state.startX;
+      const dy = clientY - state.startY;
       const rtl = isRtlRef.current;
 
       if (state.lockedAxis === 'none') {
-        if (Math.abs(dy) > 22 && Math.abs(dy) > Math.abs(dx) * 1.4) {
+        if (Math.abs(dy) > 26 && Math.abs(dy) > Math.abs(dx) * 1.6) {
           state.lockedAxis = 'y';
           return;
         }
@@ -254,12 +259,13 @@ export function SideMenu({
       }
 
       if (state.lockedAxis !== 'x') return;
+      preventNativeScroll?.();
 
       const now = performance.now();
       const dt = Math.max(1, now - state.lastTime);
-      const instantVelocity = (event.clientX - state.lastX) / dt;
+      const instantVelocity = (clientX - state.lastX) / dt;
       state.velocityX = state.velocityX * 0.4 + instantVelocity * 0.6;
-      state.lastX = event.clientX;
+      state.lastX = clientX;
       state.lastTime = now;
 
       let clamped: number;
@@ -282,21 +288,19 @@ export function SideMenu({
       }
     };
 
-    const finishDrag = (event: PointerEvent) => {
+    const endGesture = (clientX: number, isCancel: boolean) => {
       const state = dragRef.current;
       if (!state.active) return;
-      if (state.pointerId !== null && event.pointerId !== state.pointerId) return;
 
       const wasDraggingX = state.lockedAxis === 'x';
-      const dx = event.clientX - state.startX;
+      const dx = clientX - state.startX;
       const width = state.width;
       const velocityX = state.velocityX;
       const mode = state.mode;
       const rtl = isRtlRef.current;
-      const isCancel = event.type === 'pointercancel';
 
       if (state.didDrag) {
-        suppressClickUntilRef.current = performance.now() + 120;
+        suppressClickUntilRef.current = performance.now() + 140;
       }
 
       dragRef.current = { ...INITIAL_DRAG };
@@ -315,10 +319,10 @@ export function SideMenu({
         const clampedClose = Math.max(0, Math.min(width, movedTowardClose));
         const shouldClose =
           !isCancel &&
-          (clampedClose > width * 0.38 || (clampedClose > 48 && closeVelocity > 0.6));
+          (clampedClose > width * 0.28 || (clampedClose > 40 && closeVelocity > 0.25));
 
         if (shouldClose) {
-          onClose();
+          onCloseRef.current();
         } else {
           if (drawer) {
             drawer.style.transition = '';
@@ -335,10 +339,10 @@ export function SideMenu({
         const openVelocity = isCancel ? 0 : rtl ? velocityX : -velocityX;
         const shouldOpen =
           !isCancel &&
-          (openedPx > width * 0.42 || (openedPx > 56 && openVelocity > 0.6));
+          (openedPx > width * 0.25 || (openedPx > 36 && openVelocity > 0.22));
 
         if (shouldOpen) {
-          onOpen();
+          onOpenRef.current();
         } else {
           if (drawer) {
             drawer.style.transition = '';
@@ -353,19 +357,97 @@ export function SideMenu({
       }
     };
 
+    const handleTouchStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      startGesture(
+        touch.clientX,
+        touch.clientY,
+        event.target as HTMLElement | null,
+        touch.identifier
+      );
+    };
+
+    const handleTouchMove = (event: TouchEvent) => {
+      const state = dragRef.current;
+      if (!state.active) return;
+      let touch: Touch | undefined;
+      for (let i = 0; i < event.touches.length; i++) {
+        if (state.pointerId === null || event.touches[i].identifier === state.pointerId) {
+          touch = event.touches[i];
+          break;
+        }
+      }
+      if (!touch) return;
+      moveGesture(touch.clientX, touch.clientY, () => {
+        if (event.cancelable) {
+          event.preventDefault();
+        }
+      });
+    };
+
+    const handleTouchEnd = (event: TouchEvent) => {
+      const state = dragRef.current;
+      if (!state.active) return;
+      let touch: Touch | undefined;
+      for (let i = 0; i < event.changedTouches.length; i++) {
+        if (state.pointerId === null || event.changedTouches[i].identifier === state.pointerId) {
+          touch = event.changedTouches[i];
+          break;
+        }
+      }
+      if (!touch) return;
+      endGesture(touch.clientX, event.type === 'touchcancel');
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      startGesture(
+        event.clientX,
+        event.clientY,
+        event.target as HTMLElement | null,
+        event.pointerId
+      );
+    };
+
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
+      const state = dragRef.current;
+      if (!state.active) return;
+      if (state.pointerId !== null && event.pointerId !== state.pointerId) return;
+      moveGesture(event.clientX, event.clientY);
+    };
+
+    const finishPointerDrag = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
+      const state = dragRef.current;
+      if (!state.active) return;
+      if (state.pointerId !== null && event.pointerId !== state.pointerId) return;
+      endGesture(event.clientX, event.type === 'pointercancel');
+    };
+
+    window.addEventListener('touchstart', handleTouchStart, { passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: false });
+    window.addEventListener('touchend', handleTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', handleTouchEnd, { passive: true });
     window.addEventListener('pointerdown', handlePointerDown);
     window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', finishDrag);
-    window.addEventListener('pointercancel', finishDrag);
+    window.addEventListener('pointerup', finishPointerDrag);
+    window.addEventListener('pointercancel', finishPointerDrag);
 
     return () => {
+      window.removeEventListener('touchstart', handleTouchStart);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleTouchEnd);
+      window.removeEventListener('touchcancel', handleTouchEnd);
       window.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', finishDrag);
-      window.removeEventListener('pointercancel', finishDrag);
+      window.removeEventListener('pointerup', finishPointerDrag);
+      window.removeEventListener('pointercancel', finishPointerDrag);
       document.body.style.userSelect = '';
     };
-  }, [clearInlineStyles, getDrawerWidth, onClose, onOpen]);
+  }, [clearInlineStyles, getDrawerWidth]);
 
   // Vertical drag-to-reorder handler when in pencil edit mode
   useEffect(() => {
@@ -529,10 +611,10 @@ export function SideMenu({
 
         <nav
           style={{ touchAction: 'pan-y' }}
-          className="flex-1 overflow-y-auto p-3.5 pb-5 flex flex-col justify-between"
+          className="flex-1 min-h-0 overflow-y-auto p-3.5"
         >
           {isManagingFolders ? (
-            <div data-no-drawer-drag="true" className="mb-4">
+            <div data-no-drawer-drag="true">
               <div className="space-y-1.5">
                 {visibleCategories.map((category, index) => {
                   const isDragging = draggingId === category.id;
@@ -627,7 +709,7 @@ export function SideMenu({
               )}
             </div>
           ) : (
-            <div className="space-y-1.5 mb-4">
+            <div className="space-y-1.5">
               {visibleCategories.map((category) => {
                 const isActive = activeSection === category.id;
                 return (
@@ -649,109 +731,58 @@ export function SideMenu({
               })}
             </div>
           )}
-
-          <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-1.5">
-            <div className="pt-0.5 pb-0.5 px-1.5">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                {t.storageLocations}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => handleNavigate('phone')}
-              className={`w-full min-h-[62px] p-3 rounded-xl border text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
-                activeSection === 'phone'
-                  ? 'bg-blue-50/70 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-slate-900 dark:text-slate-100'
-                  : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
-              }`}
-            >
-              <div className="flex items-center">
-                <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0 mr-3 dir-rtl:mr-0 dir-rtl:ml-3">
-                  <Smartphone className="w-4 h-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                    {t.sections.phone}
-                  </div>
-                  {storageStats.phone && (
-                    <>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 truncate">
-                        {t.formatStorageUsage(
-                          formatStorageSize(storageStats.phone.usedBytes),
-                          formatStorageSize(storageStats.phone.totalBytes)
-                        )}
-                      </div>
-                      <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-blue-600 dark:bg-blue-500 transition-all duration-300"
-                          style={{
-                            width: `${Math.min(
-                              100,
-                              Math.max(
-                                2,
-                                Math.round(
-                                  (storageStats.phone.usedBytes / storageStats.phone.totalBytes) * 100
-                                )
-                              )
-                            )}%`,
-                          }}
-                        />
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleNavigate('sd')}
-              className={`w-full min-h-[62px] p-3 rounded-xl border text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
-                activeSection === 'sd'
-                  ? 'bg-teal-50/70 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-slate-900 dark:text-slate-100'
-                  : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
-              }`}
-            >
-              <div className="flex items-center">
-                <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0 mr-3 dir-rtl:mr-0 dir-rtl:ml-3">
-                  <SdCardIcon className="w-4 h-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                    {t.sections.sd}
-                  </div>
-                  {storageStats.sd && (
-                    <>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 truncate">
-                        {t.formatStorageUsage(
-                          formatStorageSize(storageStats.sd.usedBytes),
-                          formatStorageSize(storageStats.sd.totalBytes)
-                        )}
-                      </div>
-                      <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-teal-600 dark:bg-teal-500 transition-all duration-300"
-                          style={{
-                            width: `${Math.min(
-                              100,
-                              Math.max(
-                                2,
-                                Math.round(
-                                  (storageStats.sd.usedBytes / storageStats.sd.totalBytes) * 100
-                                )
-                              )
-                            )}%`,
-                          }}
-                        />
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            </button>
-          </div>
         </nav>
+
+        <div className="shrink-0 px-3.5 pt-2 pb-[calc(0.25rem+env(safe-area-inset-bottom))] border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <div className="px-1.5 mb-1.5">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              {t.storageLocations}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => handleNavigate('phone')}
+            className={`w-full min-h-[44px] px-3.5 py-2.5 mb-1.5 rounded-xl border flex items-center text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
+              activeSection === 'phone'
+                ? 'bg-blue-50/70 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-slate-900 dark:text-slate-100'
+                : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Smartphone
+              className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mr-2.5 dir-rtl:mr-0 dir-rtl:ml-2.5"
+              aria-hidden="true"
+            />
+            <span className="flex-1 min-w-0 text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+              {t.sections.phone}
+            </span>
+            {storageStats.phone && (
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums shrink-0 ml-2 dir-rtl:ml-0 dir-rtl:mr-2">
+                {formatStorageSize(storageStats.phone.usedBytes)} / {formatStorageSize(storageStats.phone.totalBytes)}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleNavigate('sd')}
+            className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border flex items-center text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
+              activeSection === 'sd'
+                ? 'bg-teal-50/70 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-slate-900 dark:text-slate-100'
+                : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
+            }`}
+          >
+            <SdCardIcon className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0 mr-2.5 dir-rtl:mr-0 dir-rtl:ml-2.5" />
+            <span className="flex-1 min-w-0 text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+              {t.sections.sd}
+            </span>
+            {storageStats.sd && (
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums shrink-0 ml-2 dir-rtl:ml-0 dir-rtl:mr-2">
+                {formatStorageSize(storageStats.sd.usedBytes)} / {formatStorageSize(storageStats.sd.totalBytes)}
+              </span>
+            )}
+          </button>
+        </div>
       </aside>
     </div>
   );

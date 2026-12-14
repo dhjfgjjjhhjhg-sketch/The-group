@@ -105,6 +105,18 @@ export interface Translations {
   shareAction: string;
   shareUnsupported: string;
   resetDefault: string;
+  search: string;
+  searchPlaceholder: string;
+  noSearchResults: string;
+  openDocumentTitle: string;
+  openDocumentSubtitle: string;
+  openWithPhoneApps: string;
+  openWithPhoneAppsDesc: string;
+  inAppPreview: string;
+  inAppPreviewDesc: string;
+  shareDocumentOption: string;
+  shareDocumentOptionDesc: string;
+  openWithAppWebHint: string;
 }
 
 export const LANGUAGE_OPTIONS: { id: LanguageOption; label: string; dir: 'rtl' | 'ltr' }[] = [
@@ -236,7 +248,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     cleanNothingFound: 'לא נמצאו תיקיות ריקות או קבצים זמניים.',
     cleanWarningAll: 'אפשר לנקות רק פריטים מיותרים, או לרוקן את כל הפריטים שבתיקייה זו.',
     formatStorageUsage: (used, total) => `${used} בשימוש מתוך ${total}`,
-    checkAppDiagnostics: 'ניקוי קבצים כפולים ואפליקציות',
+    checkAppDiagnostics: 'סריקה וניקוי',
     editFolders: 'סידור והבאת תיקיות',
     hiddenFolders: 'תיקיות שניתן להביא',
     moveUp: 'הזז למעלה',
@@ -244,6 +256,18 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     shareAction: 'שתף',
     shareUnsupported: 'שיתוף קבצים זמין באפליקציית האנדרואיד או בדפדפן תומך.',
     resetDefault: 'ברירת מחדל',
+    search: 'חיפוש',
+    searchPlaceholder: 'חיפוש קבצים...',
+    noSearchResults: 'לא נמצאו תוצאות',
+    openDocumentTitle: 'פתיחת מסמך',
+    openDocumentSubtitle: 'עם מה לפתוח את המסמך?',
+    openWithPhoneApps: 'אפליקציות בטלפון',
+    openWithPhoneAppsDesc: 'פתיחה באמצעות האפליקציות המותקנות במכשיר (Drive, Word, Acrobat וכו\')',
+    inAppPreview: 'תצוגה מקדימה ופרטים',
+    inAppPreviewDesc: 'הצגת פרטי המסמך ותצוגה מקדימה פנימית',
+    shareDocumentOption: 'שיתוף המסמך',
+    shareDocumentOptionDesc: 'שליחה בוואטסאפ, דוא״ל או אפליקציות אחרות',
+    openWithAppWebHint: 'פתיחה באמצעות אפליקציות המכשיר זמינה בטלפון האנדרואיד',
   },
   ar: {
     appTitle: 'ملفاتي',
@@ -366,7 +390,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     cleanNothingFound: 'لم يتم العثور على مجلدات فارغة أو ملفات مؤقتة.',
     cleanWarningAll: 'يمكنك تنظيف العناصر غير الضرورية فقط أو إفراغ هذا المجلد بالكامل.',
     formatStorageUsage: (used, total) => `${used} مستخدم من أصل ${total}`,
-    checkAppDiagnostics: 'تنظيف الملفات المكررة والتطبيقات',
+    checkAppDiagnostics: 'فحص وتنظيف',
     editFolders: 'ترتيب واستعادة المجلدات',
     hiddenFolders: 'مجلدات يمكن استعادتها',
     moveUp: 'تحريك لأعلى',
@@ -374,6 +398,18 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     shareAction: 'مشاركة',
     shareUnsupported: 'مشاركة الملفات متاحة في تطبيق أندرويد أو المتصفح المدعوم.',
     resetDefault: 'افتراضي',
+    search: 'بحث',
+    searchPlaceholder: 'البحث عن ملفات...',
+    noSearchResults: 'لم يتم العثور على نتائج',
+    openDocumentTitle: 'فتح المستند',
+    openDocumentSubtitle: 'بماذا تريد فتح هذا المستند؟',
+    openWithPhoneApps: 'تطبيقات الهاتف',
+    openWithPhoneAppsDesc: 'الفتح بواسطة التطبيقات المثبتة في الهاتف (Drive, Word, Acrobat وغيرها)',
+    inAppPreview: 'معاينة وتفاصيل',
+    inAppPreviewDesc: 'عرض تفاصيل المستند والمعاينة الداخلية',
+    shareDocumentOption: 'مشاركة المستند',
+    shareDocumentOptionDesc: 'إرسال عبر واتساب أو البريد أو تطبيقات أخرى',
+    openWithAppWebHint: 'الفتح عبر تطبيقات الهاتف متاح في تطبيق أندرويد',
   },
   ru: {
     appTitle: 'Мои файлы',
@@ -502,7 +538,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     cleanNothingFound: 'Пустые папки и временные файлы не найдены.',
     cleanWarningAll: 'Можно очистить только пустые папки и временные файлы или всю папку.',
     formatStorageUsage: (used, total) => `Занято ${used} из ${total}`,
-    checkAppDiagnostics: 'Очистка дубликатов и приложений',
+    checkAppDiagnostics: 'Сканер очистки',
     editFolders: 'Порядок и возврат папок',
     hiddenFolders: 'Скрытые папки',
     moveUp: 'Переместить вверх',
@@ -510,6 +546,18 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     shareAction: 'Поделиться',
     shareUnsupported: 'Отправка файлов доступна в приложении Android или поддерживаемом браузере.',
     resetDefault: 'По умолчанию',
+    search: 'Поиск',
+    searchPlaceholder: 'Поиск файлов...',
+    noSearchResults: 'Результатов не найдено',
+    openDocumentTitle: 'Открыть документ',
+    openDocumentSubtitle: 'Чем открыть этот документ?',
+    openWithPhoneApps: 'Приложения на телефоне',
+    openWithPhoneAppsDesc: 'Открыть с помощью установленных приложений (Drive, Word, Acrobat и др.)',
+    inAppPreview: 'Просмотр и сведения',
+    inAppPreviewDesc: 'Просмотр сведений о документе внутри приложения',
+    shareDocumentOption: 'Поделиться документом',
+    shareDocumentOptionDesc: 'Отправить через WhatsApp, почту или другие приложения',
+    openWithAppWebHint: 'Выбор установленных приложений доступен на телефоне Android',
   },
   en: {
     appTitle: 'My Files',
@@ -632,7 +680,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     cleanNothingFound: 'No empty folders or temporary files found.',
     cleanWarningAll: 'You can clean only unnecessary items or clear all items in this folder.',
     formatStorageUsage: (used, total) => `${used} used of ${total}`,
-    checkAppDiagnostics: 'Clean Duplicates & Apps',
+    checkAppDiagnostics: 'Scan & Clean',
     editFolders: 'Organize & restore folders',
     hiddenFolders: 'Hidden folders',
     moveUp: 'Move up',
@@ -640,5 +688,17 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     shareAction: 'Share',
     shareUnsupported: 'File sharing is available in the Android app or a supported browser.',
     resetDefault: 'Default',
+    search: 'Search',
+    searchPlaceholder: 'Search files...',
+    noSearchResults: 'No results found',
+    openDocumentTitle: 'Open Document',
+    openDocumentSubtitle: 'How would you like to open this document?',
+    openWithPhoneApps: 'Apps on phone',
+    openWithPhoneAppsDesc: 'Open with installed phone apps (Drive, Word, Acrobat, etc.)',
+    inAppPreview: 'In-app preview & details',
+    inAppPreviewDesc: 'View file metadata and preview inside the app',
+    shareDocumentOption: 'Share document',
+    shareDocumentOptionDesc: 'Send via WhatsApp, email, or other apps',
+    openWithAppWebHint: 'Opening with device apps is available in the Android app',
   },
 };

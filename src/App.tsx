@@ -123,6 +123,37 @@ function readStoredCategoryOrder(): CategoryId[] {
   return DEFAULT_CATEGORY_ORDER;
 }
 
+function readStoredMenuHiddenCategories(): CategoryId[] {
+  try {
+    const saved = window.localStorage.getItem('myfiles_menu_hidden_categories');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // ignore storage access issues
+  }
+  return [];
+}
+
+function readStoredMenuCategoryOrder(): CategoryId[] {
+  try {
+    const saved = window.localStorage.getItem('myfiles_menu_category_order');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        const validSet = new Set<CategoryId>(DEFAULT_CATEGORY_ORDER);
+        const filtered = parsed.filter((id): id is CategoryId => validSet.has(id));
+        const missing = DEFAULT_CATEGORY_ORDER.filter((id) => !filtered.includes(id));
+        return [...filtered, ...missing];
+      }
+    }
+  } catch {
+    // ignore storage access issues
+  }
+  return DEFAULT_CATEGORY_ORDER;
+}
+
 function triggerButtonPressFeedback(
   button: HTMLButtonElement,
   clientX?: number,
@@ -161,6 +192,8 @@ export default function App() {
   const [folderStack, setFolderStack] = useState<FileEntry[]>([]);
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('grid');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedFile, setSelectedFile] = useState<FileEntry | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
   const [isReorderMode, setIsReorderMode] = useState(false);
@@ -175,6 +208,12 @@ export default function App() {
   );
   const [categoryOrder, setCategoryOrder] = useState<CategoryId[]>(
     readStoredCategoryOrder
+  );
+  const [menuHiddenCategoryIds, setMenuHiddenCategoryIds] = useState<CategoryId[]>(
+    readStoredMenuHiddenCategories
+  );
+  const [menuCategoryOrder, setMenuCategoryOrder] = useState<CategoryId[]>(
+    readStoredMenuCategoryOrder
   );
 
   const [scannedFiles, setScannedFiles] = useState<FileEntry[]>([]);
@@ -357,11 +396,11 @@ export default function App() {
     const timer = window.setTimeout(() => {
       let body: string;
       if (cleanables.duplicateCopiesCount > 0 && cleanables.unusedAppsCount > 0) {
-        body = `זוהו ${cleanables.duplicateCopiesCount} קבצים כפולים ו-${cleanables.unusedAppsCount} אפליקציות שלא בשימוש (${cleanables.formattedBytes})`;
+        body = `נמצאו ${cleanables.duplicateCopiesCount} קבצים כפולים ו-${cleanables.unusedAppsCount} אפליקציות שלא בשימוש (${cleanables.formattedBytes})`;
       } else if (cleanables.duplicateCopiesCount > 0) {
-        body = `זוהו ${cleanables.duplicateCopiesCount} קבצים כפולים שניתן לפנות (${cleanables.formattedBytes})`;
+        body = `נמצאו ${cleanables.duplicateCopiesCount} קבצים כפולים שניתן לפנות (${cleanables.formattedBytes})`;
       } else {
-        body = `זוהו ${cleanables.unusedAppsCount} אפליקציות שלא בשימוש שניתן לפנות (${cleanables.formattedBytes})`;
+        body = `נמצאו ${cleanables.unusedAppsCount} אפליקציות שלא בשימוש שניתן לפנות (${cleanables.formattedBytes})`;
       }
 
       void sendPhoneStorageNotification('הקבצים שלי - קבצים כפולים ואפליקציות', body).then(
@@ -436,6 +475,28 @@ export default function App() {
 
   useEffect(() => {
     try {
+      window.localStorage.setItem(
+        'myfiles_menu_hidden_categories',
+        JSON.stringify(menuHiddenCategoryIds)
+      );
+    } catch {
+      // ignore storage access issues
+    }
+  }, [menuHiddenCategoryIds]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'myfiles_menu_category_order',
+        JSON.stringify(menuCategoryOrder)
+      );
+    } catch {
+      // ignore storage access issues
+    }
+  }, [menuCategoryOrder]);
+
+  useEffect(() => {
+    try {
       window.localStorage.setItem('myfiles_liked_keys', JSON.stringify(likedFileKeys));
     } catch {
       // ignore storage access issues
@@ -489,6 +550,8 @@ export default function App() {
       setSelectedFile(null);
       setIsEditMode(false);
       setIsReorderMode(false);
+      setIsSearchOpen(false);
+      setSearchQuery('');
     }, 90);
   };
 
@@ -498,21 +561,41 @@ export default function App() {
     setSelectedFile(null);
     setIsEditMode(false);
     setIsReorderMode(false);
+    setIsSearchOpen(false);
+    setSearchQuery('');
   };
 
   const handleEnterEditMode = () => {
     setActiveSection('home');
     setIsReorderMode(false);
     setIsEditMode(true);
+    setIsSearchOpen(false);
+    setSearchQuery('');
   };
 
   const handleEnterReorderMode = () => {
     setActiveSection('home');
     setIsEditMode(false);
     setIsReorderMode(true);
+    setIsSearchOpen(false);
+    setSearchQuery('');
   };
 
+  const handleOpenSearch = useCallback(() => {
+    setIsSearchOpen(true);
+  }, []);
+
+  const handleCloseSearch = useCallback(() => {
+    setIsSearchOpen(false);
+    setSearchQuery('');
+  }, []);
+
   const handleBack = () => {
+    if (isSearchOpen) {
+      setIsSearchOpen(false);
+      setSearchQuery('');
+      return;
+    }
     window.setTimeout(() => {
       if (folderStack.length > 0) {
         setFolderStack((prev) => prev.slice(0, -1));
@@ -534,10 +617,26 @@ export default function App() {
     setHiddenCategoryIds((prev) => prev.filter((item) => item !== id));
   };
 
-  const handleResetCategories = () => {
-    setHiddenCategoryIds([]);
-    setCategoryOrder(DEFAULT_CATEGORY_ORDER);
+  const handleHideMenuCategory = (id: CategoryId) => {
+    setMenuHiddenCategoryIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
   };
+
+  const handleRestoreMenuCategory = (id: CategoryId) => {
+    setMenuHiddenCategoryIds((prev) => prev.filter((item) => item !== id));
+  };
+
+  const handleResetMenuCategories = () => {
+    setMenuHiddenCategoryIds([]);
+    setMenuCategoryOrder(DEFAULT_CATEGORY_ORDER);
+  };
+
+  const handleOpenMenu = useCallback(() => {
+    setIsMenuOpen(true);
+  }, []);
+
+  const handleCloseMenu = useCallback(() => {
+    setIsMenuOpen(false);
+  }, []);
 
   const recordRecentFile = useCallback((entry: FileEntry) => {
     if (entry.kind === 'folder' || entry.isInsideZip) return;
@@ -692,6 +791,65 @@ export default function App() {
     return unique;
   }, [activeSection, currentFolder, sectionItemsBySection]);
 
+  const allSearchableEntries = useMemo(() => {
+    const map = new Map<string, FileEntry>();
+    for (const f of scannedFiles) {
+      map.set(f.id, f);
+    }
+    const traverse = (nodes: FileEntry[]) => {
+      for (const n of nodes) {
+        if (!map.has(n.id)) {
+          map.set(n.id, n);
+        }
+        if (n.children && n.children.length > 0) {
+          traverse(n.children);
+        }
+      }
+    };
+    traverse(phoneTree);
+    traverse(sdTree);
+    return Array.from(map.values());
+  }, [scannedFiles, phoneTree, sdTree]);
+
+  const displayedItems = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!isSearchOpen || !query) {
+      if (isSearchOpen && (activeSection === 'home' || activeSection === 'settings')) {
+        return sectionItemsBySection.recent.length > 0
+          ? sectionItemsBySection.recent
+          : allSearchableEntries.slice(0, 40);
+      }
+      return activeItems;
+    }
+
+    const sourcePool =
+      activeSection === 'home' || activeSection === 'settings'
+        ? allSearchableEntries
+        : activeItems.length > 0
+        ? activeItems
+        : allSearchableEntries;
+
+    const filtered = sourcePool.filter((entry) =>
+      entry.name.toLowerCase().includes(query)
+    );
+
+    const seen = new Set<string>();
+    const result: FileEntry[] = [];
+    for (const item of filtered) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      result.push(item);
+    }
+    return result;
+  }, [
+    isSearchOpen,
+    searchQuery,
+    activeSection,
+    activeItems,
+    allSearchableEntries,
+    sectionItemsBySection.recent,
+  ]);
+
   const activeBrowserTitle = currentFolder
     ? currentFolder.name
     : t.sections[activeSection];
@@ -760,21 +918,52 @@ export default function App() {
   const handleOpenWithApp = async (entry: FileEntry) => {
     recordRecentFile(entry);
     try {
-      const mime =
-        entry.kind === 'audio'
-          ? 'audio/*'
-          : entry.kind === 'video'
-          ? 'video/*'
-          : entry.kind === 'image'
-          ? 'image/*'
-          : entry.kind === 'pdf'
-          ? 'application/pdf'
-          : undefined;
+      let mime: string | undefined;
+      const ext = entry.name.split('.').pop()?.toLowerCase();
+      if (ext === 'pdf' || entry.kind === 'pdf') {
+        mime = 'application/pdf';
+      } else if (ext === 'doc') {
+        mime = 'application/msword';
+      } else if (ext === 'docx') {
+        mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      } else if (ext === 'xls') {
+        mime = 'application/vnd.ms-excel';
+      } else if (ext === 'xlsx') {
+        mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      } else if (ext === 'ppt') {
+        mime = 'application/vnd.ms-powerpoint';
+      } else if (ext === 'pptx') {
+        mime = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+      } else if (ext === 'txt' || ext === 'md' || ext === 'log') {
+        mime = 'text/plain';
+      } else if (ext === 'csv') {
+        mime = 'text/csv';
+      } else if (ext === 'rtf') {
+        mime = 'application/rtf';
+      } else if (ext === 'odt') {
+        mime = 'application/vnd.oasis.opendocument.text';
+      } else if (ext === 'ods') {
+        mime = 'application/vnd.oasis.opendocument.spreadsheet';
+      } else if (ext === 'odp') {
+        mime = 'application/vnd.oasis.opendocument.presentation';
+      } else if (ext === 'epub') {
+        mime = 'application/epub+zip';
+      } else if (ext === 'apk' || entry.kind === 'apk') {
+        mime = 'application/vnd.android.package-archive';
+      } else if (entry.kind === 'audio') {
+        mime = 'audio/*';
+      } else if (entry.kind === 'video') {
+        mime = 'video/*';
+      } else if (entry.kind === 'image') {
+        mime = 'image/*';
+      }
+
       const res = await openWithSystemChooser(entry, entry.name, mime);
       if (res.noAppFound) {
         showNotice(entry.kind === 'audio' ? t.noAppForAudio : t.noAppForFile);
       } else if (res.unsupported) {
         setSelectedFile(entry);
+        showNotice(t.openWithAppWebHint);
       }
     } catch {
       showNotice(t.noAppForFile);
@@ -956,7 +1145,10 @@ export default function App() {
         subfolderName={currentFolder ? currentFolder.name : null}
         isEditMode={isEditMode}
         isReorderMode={isReorderMode}
-        onOpenMenu={() => setIsMenuOpen(true)}
+        hasCleanableAlert={cleanables.hasItems}
+        isSearchOpen={isSearchOpen}
+        searchQuery={searchQuery}
+        onOpenMenu={handleOpenMenu}
         onBack={handleBack}
         onOpenSettings={handleOpenSettings}
         onEnterEditMode={handleEnterEditMode}
@@ -966,6 +1158,9 @@ export default function App() {
         onRunDiagnostics={() => {
           setShowDiagnostics(true);
         }}
+        onOpenSearch={handleOpenSearch}
+        onCloseSearch={handleCloseSearch}
+        onSearchChange={setSearchQuery}
       />
 
       <SideMenu
@@ -973,20 +1168,20 @@ export default function App() {
         isRtl={isRtl}
         isOpen={isMenuOpen}
         activeSection={activeSection}
-        categoryOrder={categoryOrder}
-        hiddenCategoryIds={hiddenCategoryIds}
+        categoryOrder={menuCategoryOrder}
+        hiddenCategoryIds={menuHiddenCategoryIds}
         storageStats={storageStats}
-        onOpen={() => setIsMenuOpen(true)}
-        onClose={() => setIsMenuOpen(false)}
+        onOpen={handleOpenMenu}
+        onClose={handleCloseMenu}
         onSelectSection={handleSelectSection}
-        onHideCategory={handleHideCategory}
-        onRestoreCategory={handleRestoreCategory}
-        onReorderCategories={setCategoryOrder}
-        onResetCategories={handleResetCategories}
+        onHideCategory={handleHideMenuCategory}
+        onRestoreCategory={handleRestoreMenuCategory}
+        onReorderCategories={setMenuCategoryOrder}
+        onResetCategories={handleResetMenuCategories}
       />
 
       <main className="flex-1 min-h-0 w-full pt-16 flex flex-col overflow-hidden">
-        {activeSection === 'home' ? (
+        {activeSection === 'home' && !isSearchOpen ? (
           <HomeView
             t={t}
             categoryOrder={categoryOrder}
@@ -998,7 +1193,7 @@ export default function App() {
             onRestoreCategory={handleRestoreCategory}
             onReorderCategories={setCategoryOrder}
           />
-        ) : activeSection === 'settings' ? (
+        ) : activeSection === 'settings' && !isSearchOpen ? (
           <SettingsView
             t={t}
             fontSize={fontSize}
@@ -1012,11 +1207,19 @@ export default function App() {
           <FilesBrowserView
             t={t}
             isRtl={isRtl}
-            activeSection={activeSection}
+            activeSection={
+              activeSection === 'home' || activeSection === 'settings'
+                ? 'phone'
+                : activeSection
+            }
             isSubfolder={Boolean(currentFolder)}
             currentFolder={currentFolder}
-            sectionTitle={activeBrowserTitle}
-            items={activeItems}
+            sectionTitle={
+              isSearchOpen && (activeSection === 'home' || activeSection === 'settings')
+                ? t.search
+                : activeBrowserTitle
+            }
+            items={displayedItems}
             layoutMode={layoutMode}
             selectedFile={selectedFile}
             isScanning={isScanning}
@@ -1050,6 +1253,10 @@ export default function App() {
             onExtractZip={handleExtractZip}
             onTransferEntries={handleTransferEntries}
             onShareEntries={handleShareEntries}
+            isSearching={isSearchOpen && Boolean(searchQuery.trim())}
+            emptyMessage={
+              isSearchOpen && Boolean(searchQuery.trim()) ? t.noSearchResults : undefined
+            }
           />
         )}
       </main>
