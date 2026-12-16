@@ -308,13 +308,13 @@ export function getPreviewUrl(entry: FileEntry): { url: string; isObjectUrl: boo
   if (entry.isInsideZip) {
     return null;
   }
-  if (entry.file) {
-    return { url: URL.createObjectURL(entry.file), isObjectUrl: true };
-  }
   const cap = getCapacitor();
   if (entry.uri) {
     const converted = cap?.convertFileSrc ? cap.convertFileSrc(entry.uri) : entry.uri;
     return { url: converted, isObjectUrl: false };
+  }
+  if (entry.file) {
+    return { url: URL.createObjectURL(entry.file), isObjectUrl: true };
   }
   if (entry.path && isNativeCapacitor() && !entry.taggedSections?.includes('sd')) {
     const normalized = entry.path.startsWith('file://')
@@ -705,28 +705,6 @@ function getDemoStarterFiles(language: LanguageOption): { flatFiles: FileEntry[]
       taggedSections: ['phone', 'downloads', 'apps'],
     },
     {
-      id: 'demo::download::trip1.jpg',
-      name: 'טיול_שבת_חרמון.jpg',
-      kind: 'image',
-      size: '3.6 MB',
-      sizeBytes: 3774873,
-      modified: formatDate(mtime - 86400000, language),
-      lastModifiedMs: mtime - 86400000,
-      path: 'Download/טיול_שבת_חרמון.jpg',
-      taggedSections: ['phone', 'downloads', 'gallery'],
-    },
-    {
-      id: 'demo::download::trip1_copy.jpg',
-      name: 'טיול_שבת_חרמון (1).jpg',
-      kind: 'image',
-      size: '3.6 MB',
-      sizeBytes: 3774873,
-      modified: formatDate(mtime - 86400000, language),
-      lastModifiedMs: mtime - 86400000,
-      path: 'Download/טיול_שבת_חרמון (1).jpg',
-      taggedSections: ['phone', 'downloads', 'gallery'],
-    },
-    {
       id: 'demo::docs::contract.pdf',
       name: 'חוזה_שכירות_דירה.pdf',
       kind: 'pdf',
@@ -852,7 +830,7 @@ export async function scanDeviceStorageAutomatically(language: LanguageOption): 
   return { flatFiles, phoneTree, sdTree };
 }
 
-const SCAN_CACHE_KEY = 'myfiles_cached_scan_v1';
+const SCAN_CACHE_KEY = 'myfiles_cached_scan_v3';
 
 export interface CachedScanSnapshot {
   flatFiles: FileEntry[];

@@ -350,6 +350,7 @@ export function HomeView({
                 <button
                   type="button"
                   data-home-tile="true"
+                  style={{ touchAction: 'manipulation' }}
                   onClick={() => onSelectCategory(category.id)}
                   className={`absolute inset-0 w-full h-full p-2.5 sm:p-3 ${category.accentBg} border ${category.accentBorder} rounded-lg flex flex-col items-center justify-between gap-1.5 transition-colors duration-100 cursor-pointer focus:outline-none`}
                 >

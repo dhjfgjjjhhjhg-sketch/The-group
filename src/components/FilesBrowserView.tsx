@@ -169,79 +169,34 @@ function FileThumbnail({
   entry: FileEntry;
   roundedClass?: string;
 }) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const [shouldLoad, setShouldLoad] = useState(false);
-  const [src, setSrc] = useState<string | null>(null);
+  const [preview] = useState(() => (entry.isInsideZip ? null : getPreviewUrl(entry)));
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    setLoaded(false);
-    setFailed(false);
-
-    const el = containerRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      setShouldLoad(true);
-      return;
-    }
-
-    let cancelled = false;
-    const observer = new IntersectionObserver(
-      (observed) => {
-        if (!cancelled && observed.some((item) => item.isIntersecting)) {
-          setShouldLoad(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '250px' }
-    );
-    observer.observe(el);
-
     return () => {
-      cancelled = true;
-      observer.disconnect();
-    };
-  }, [entry.id]);
-
-  useEffect(() => {
-    if (!shouldLoad || entry.isInsideZip) {
-      setSrc(null);
-      return;
-    }
-
-    const preview = getPreviewUrl(entry);
-    if (!preview) {
-      setSrc(null);
-      return;
-    }
-
-    setSrc(preview.url);
-    return () => {
-      if (preview.isObjectUrl) {
+      if (preview?.isObjectUrl) {
         URL.revokeObjectURL(preview.url);
       }
     };
-  }, [shouldLoad, entry]);
+  }, [preview]);
+
+  if (!preview || failed) return null;
 
   return (
-    <div
-      ref={containerRef}
-      className={`absolute inset-0 pointer-events-none ${roundedClass} overflow-hidden`}
-    >
-      {src && !failed && (
-        <img
-          src={src}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          draggable={false}
-          onLoad={() => setLoaded(true)}
-          onError={() => setFailed(true)}
-          className={`w-full h-full object-cover transition-opacity duration-150 ${
-            loaded ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
-      )}
+    <div className={`absolute inset-0 pointer-events-none ${roundedClass} overflow-hidden`}>
+      <img
+        src={preview.url}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        onLoad={() => setLoaded(true)}
+        onError={() => setFailed(true)}
+        className={`w-full h-full object-cover transition-opacity duration-150 ${
+          loaded ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
     </div>
   );
 }
@@ -365,6 +320,29 @@ export function FilesBrowserView({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const currentFolderId = currentFolder?.id ?? null;
 
+  const [renderedCount, setRenderedCount] = useState(48);
+
+  useEffect(() => {
+    setRenderedCount(48);
+  }, [activeSection, currentFolderId, items.length]);
+
+  useEffect(() => {
+    if (renderedCount >= items.length) return;
+    const timer = window.setTimeout(() => {
+      setRenderedCount((prev) => Math.min(prev + 48, items.length));
+    }, 20);
+    return () => window.clearTimeout(timer);
+  }, [renderedCount, items.length]);
+
+  const visibleItems = items.length > 48 ? items.slice(0, renderedCount) : items;
+
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (renderedCount < items.length && el.scrollTop + el.clientHeight >= el.scrollHeight - 500) {
+      setRenderedCount((prev) => Math.min(prev + 48, items.length));
+    }
+  };
+
   useEffect(() => {
     setSelectedItems([]);
     setShowEditSheet(false);
@@ -439,41 +417,16 @@ export function FilesBrowserView({
       return;
     }
 
-    if (selectedItems.length > 0) {
-      setSelectedItems((prev) =>
-        prev.some((i) => i.id === entry.id)
-          ? prev.filter((i) => i.id !== entry.id)
-          : [...prev, entry]
-      );
-      return;
-    }
-
     if (entry.kind === 'folder') {
       onOpenFolder(entry);
       return;
     }
 
-    if (isZipFileName(entry.name) && !entry.isInsideZip) {
-      await onOpenZip(entry);
-      return;
-    }
-
-    if (entry.kind === 'apk' && !entry.isInsideZip) {
-      await onTapApk(entry);
-      return;
-    }
-
-    if (entry.kind === 'audio' && !entry.isInsideZip) {
-      await onTapAudio(entry);
-      return;
-    }
-
-    if (isDocumentEntry(entry, activeSection)) {
-      await onOpenWithApp(entry);
-      return;
-    }
-
-    onSelectFile(entry);
+    setSelectedItems((prev) =>
+      prev.some((i) => i.id === entry.id)
+        ? prev.filter((i) => i.id !== entry.id)
+        : [...prev, entry]
+    );
   };
 
   const handleConfirmNewFolder = async (e: React.FormEvent) => {
@@ -668,9 +621,7 @@ export function FilesBrowserView({
           <div className="min-w-0 flex-1 ps-0.5 flex flex-col justify-center gap-1">
             <div className="min-w-0 flex items-center gap-2 text-sm font-medium leading-none text-slate-600 dark:text-slate-300 tabular-nums truncate">
               <span className="truncate leading-normal">
-                {isScanning && items.length === 0
-                  ? t.scanningFiles
-                  : t.formatItemsCount(items.length)}
+                {t.formatItemsCount(items.length)}
               </span>
               {!isSubfolder && !isSearching && activeSection === 'phone' && storageStats.phone && (
                 <>
@@ -736,23 +687,9 @@ export function FilesBrowserView({
 
       <div
         ref={scrollContainerRef}
+        onScroll={handleScroll}
         className="flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain px-1 sm:px-2 py-1.5"
       >
-        {statusNotice && (
-        <div className="mb-3 rounded-2xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800 px-4 py-3 flex items-center justify-between gap-3 shadow-sm">
-          <p className="text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100">
-            {statusNotice}
-          </p>
-          <button
-            type="button"
-            onClick={onDismissNotice}
-            aria-label={t.close}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 cursor-pointer focus:outline-none"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-      )}
 
       {items.length === 0 ? (
         <div className="py-16 sm:py-24 px-4 text-center flex flex-col items-center justify-center">
@@ -763,28 +700,29 @@ export function FilesBrowserView({
         </div>
       ) : layoutMode === 'grid' ? (
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-1.5 sm:gap-2.5 w-full">
-          {items.map((entry) => {
+          {visibleItems.map((entry) => {
             const isSelected = selectedIdSet.has(entry.id);
             const isFolder = entry.kind === 'folder';
             return (
               <div key={entry.id} className="relative w-full pb-[100%]">
                 <button
                   type="button"
-                  data-no-press={isFolder ? 'true' : undefined}
+                  data-no-press="true"
+                  data-browser-item="true"
                   onPointerDown={(e) => handleItemPointerDown(e, entry)}
                   onPointerMove={handleItemPointerMove}
                   onPointerUp={cancelLongPressTimer}
                   onPointerCancel={cancelLongPressTimer}
                   onContextMenu={(e) => e.preventDefault()}
                   onClick={() => handleItemClick(entry)}
-                  className={`group select-none absolute inset-0 w-full h-full p-2 sm:p-2.5 rounded-lg text-left dir-rtl:text-right flex flex-col gap-1.5 transition-all duration-150 cursor-pointer focus:outline-none bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md hover:shadow-slate-900/5 ${
-                    isFolder ? '' : 'active:scale-[0.99]'
+                  className={`select-none absolute inset-0 w-full h-full p-2 sm:p-2.5 rounded-lg text-left dir-rtl:text-right flex flex-col gap-1.5 cursor-pointer focus:outline-none bg-white dark:bg-slate-900 border transition-colors ${
+                    isSelected
+                      ? 'border-blue-600 dark:border-blue-500 ring-2 ring-blue-500/50 bg-blue-50/25 dark:bg-blue-950/25 shadow-sm'
+                      : 'border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
                 >
                   <div
-                    className={`relative flex-1 w-full min-h-0 rounded-md ${getKindBg(entry.kind)} flex items-center justify-center overflow-hidden transition-transform duration-150 ${
-                      isFolder ? '' : 'group-hover:scale-[1.02]'
-                    }`}
+                    className={`relative flex-1 w-full min-h-0 rounded-md ${getKindBg(entry.kind)} flex items-center justify-center overflow-hidden`}
                   >
                     <FileTypeIcon
                       kind={entry.kind}
@@ -830,22 +768,25 @@ export function FilesBrowserView({
         </div>
       ) : (
         <div className="w-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl sm:rounded-2xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
-          {items.map((entry) => {
+          {visibleItems.map((entry) => {
             const isSelected = selectedIdSet.has(entry.id);
             const isFolder = entry.kind === 'folder';
             return (
               <button
                 key={entry.id}
                 type="button"
-                data-no-press={isFolder ? 'true' : undefined}
+                data-no-press="true"
+                data-browser-item="true"
                 onPointerDown={(e) => handleItemPointerDown(e, entry)}
                 onPointerMove={handleItemPointerMove}
                 onPointerUp={cancelLongPressTimer}
                 onPointerCancel={cancelLongPressTimer}
                 onContextMenu={(e) => e.preventDefault()}
                 onClick={() => handleItemClick(entry)}
-                className={`select-none w-full min-h-[64px] px-4 py-3 flex items-center justify-between gap-3 text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none hover:bg-slate-50 dark:hover:bg-slate-800/70 ${
-                  isFolder ? '' : 'active:bg-slate-100/80 dark:active:bg-slate-800'
+                className={`select-none w-full min-h-[64px] px-4 py-3 flex items-center justify-between gap-3 text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
+                  isSelected
+                    ? 'bg-blue-50/50 dark:bg-blue-950/40'
+                    : 'hover:bg-slate-50 dark:hover:bg-slate-800/70'
                 }`}
               >
                 <div className="flex items-center gap-3.5 min-w-0 w-full">
@@ -929,16 +870,16 @@ export function FilesBrowserView({
               <button
                 type="button"
                 disabled={!canOpenEditSheet || isBusy}
-                onClick={() => setShowEditSheet(true)}
+                onClick={() => setPickerMode('move')}
                 className={`icon-btn flex-1 min-w-0 h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center transition-colors cursor-pointer focus:outline-none ${
-                  showEditSheet
+                  pickerMode === 'move'
                     ? 'text-blue-600 dark:text-blue-400 bg-blue-100/60 dark:bg-blue-950/60'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100 active:text-blue-600 dark:active:text-blue-400 active:bg-blue-100/60 dark:active:bg-blue-950/60'
                 } ${!canOpenEditSheet ? 'opacity-40 cursor-not-allowed' : ''}`}
               >
-                <Pencil className="w-[18px] h-[18px] shrink-0 mb-1" aria-hidden="true" />
+                <FolderInput className="w-[18px] h-[18px] shrink-0 mb-1" aria-hidden="true" />
                 <span className="text-[10.5px] sm:text-[11px] font-medium leading-none truncate max-w-full">
-                  {t.editAction}
+                  העבר
                 </span>
               </button>
 

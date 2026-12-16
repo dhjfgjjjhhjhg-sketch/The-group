@@ -571,15 +571,13 @@ export default function App() {
   }, []);
 
   const handleSelectSection = (section: SectionId) => {
-    window.setTimeout(() => {
-      setActiveSection(section);
-      setFolderStack([]);
-      setSelectedFile(null);
-      setIsEditMode(false);
-      setIsReorderMode(false);
-      setIsSearchOpen(false);
-      setSearchQuery('');
-    }, 90);
+    setActiveSection(section);
+    setFolderStack([]);
+    setSelectedFile(null);
+    setIsEditMode(false);
+    setIsReorderMode(false);
+    setIsSearchOpen(false);
+    setSearchQuery('');
   };
 
   const handleOpenSettings = () => {
@@ -768,12 +766,14 @@ export default function App() {
       if (savedSet.has(key)) grouped.saved.push(entry);
     }
 
-    const sortNodes = (list: FileEntry[]) =>
-      list.sort((a, b) => {
+    const sortNodes = (list: FileEntry[]) => {
+      if (list.length > 300) return list;
+      return list.sort((a, b) => {
         if (a.kind === 'folder' && b.kind !== 'folder') return -1;
         if (a.kind !== 'folder' && b.kind === 'folder') return 1;
         return a.name.localeCompare(b.name);
       });
+    };
 
     for (const cat of [
       'apps',
@@ -987,6 +987,10 @@ export default function App() {
         mime = 'video/*';
       } else if (entry.kind === 'image') {
         mime = 'image/*';
+      }
+
+      if (!mime && (activeSection === 'documents' || entry.kind === 'pdf' || entry.kind === 'doc')) {
+        mime = 'application/pdf';
       }
 
       const res = await openWithSystemChooser(entry, entry.name, mime);

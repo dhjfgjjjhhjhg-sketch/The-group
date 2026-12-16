@@ -66,8 +66,14 @@
   }
 
   button[data-home-tile="true"]:active,
+  button[data-home-tile="true"].is-pressed,
+  button[data-browser-item="true"]:active,
+  button[data-browser-item="true"].is-pressed {
+    transform: none !important;
+  }
+
+  button[data-home-tile="true"]:active,
   button[data-home-tile="true"].is-pressed {
-    transform: none;
     filter: brightness(0.91);
   }
 
