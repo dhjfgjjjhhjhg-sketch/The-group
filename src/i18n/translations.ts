@@ -136,7 +136,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
       downloads: 'הורדות',
       bluetooth: 'שיתוף בלוטוס',
       recordings: 'הקלטות',
-      gallery: 'גלריה',
+      gallery: 'תמונות',
       documents: 'מסמכים',
       liked: 'אהבתי',
       saved: 'שמורים',

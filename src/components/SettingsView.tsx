@@ -29,10 +29,11 @@ export function SettingsView({
   return (
     <section
       aria-label={t.settings}
-      className="flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain py-5 sm:py-8 px-3 sm:px-4"
+      className="flex-1 min-h-0 w-full flex flex-col overflow-hidden"
     >
-      <div className="max-w-xl mx-auto space-y-6">
-        <div>
+      <div className="flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain">
+        <div className="max-w-xl mx-auto border-y border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800">
+        <div className="px-3 sm:px-4 py-4">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-3">
             {t.fontSize}
           </h2>
@@ -59,7 +60,7 @@ export function SettingsView({
           </div>
         </div>
 
-        <div>
+        <div className="px-3 sm:px-4 py-4">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-3">
             {t.appTheme}
           </h2>
@@ -67,6 +68,7 @@ export function SettingsView({
           <div className="grid grid-cols-2 gap-2.5" role="group" aria-label={t.appThemeAria}>
             <button
               type="button"
+              data-no-press="true"
               onClick={() => onChangeTheme('light')}
               aria-pressed={theme === 'light'}
               className={`min-h-[48px] px-4 py-2.5 rounded-xl border flex items-center justify-center text-sm font-medium transition-colors cursor-pointer focus:outline-none ${
@@ -93,7 +95,7 @@ export function SettingsView({
           </div>
         </div>
 
-        <div>
+        <div className="px-3 sm:px-4 py-4">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-3">
             {t.language}
           </h2>
@@ -119,7 +121,13 @@ export function SettingsView({
             })}
           </div>
         </div>
+        </div>
       </div>
+
+      <div
+        aria-hidden="true"
+        className="shrink-0 w-full h-16 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pb-[env(safe-area-inset-bottom)]"
+      />
     </section>
   );
 }

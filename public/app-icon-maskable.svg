@@ -1,0 +1,26 @@
+<svg width="512" height="512" viewBox="0 0 108 108" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient
+      id="appIconMaskableFolderGrad"
+      x1="48"
+      y1="17"
+      x2="48"
+      y2="72"
+      gradientUnits="userSpaceOnUse"
+    >
+      <stop offset="0" stop-color="#3B82F6" />
+      <stop offset="1" stop-color="#2563EB" />
+    </linearGradient>
+  </defs>
+  <rect width="108" height="108" fill="#F6F8FB" />
+  <g transform="translate(21.36, 27.48) scale(0.68)">
+    <path
+      d="M10 14C10 9.58172 13.5817 6 18 6H35.1716C37.2933 6 39.3282 6.84285 40.8284 8.34315L45.6569 13.1716C47.1571 14.6719 49.192 15.5147 51.3137 15.5147H78C82.4183 15.5147 86 19.0964 86 23.5147V64C86 68.4183 82.4183 72 78 72H18C13.5817 72 10 68.4183 10 64V14Z"
+      fill="#1D4ED8"
+    />
+    <path
+      d="M10 25C10 20.5817 13.5817 17 18 17H78C82.4183 17 86 20.5817 86 25V64C86 68.4183 82.4183 72 78 72H18C13.5817 72 10 68.4183 10 64V25Z"
+      fill="url(#appIconMaskableFolderGrad)"
+    />
+  </g>
+</svg>

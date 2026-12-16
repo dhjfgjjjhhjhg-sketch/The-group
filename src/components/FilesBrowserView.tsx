@@ -74,6 +74,7 @@ interface FilesBrowserViewProps {
   onRenameEntry: (entry: FileEntry, newName: string) => Promise<void>;
   onDeleteEntries: (entries: FileEntry[]) => Promise<void>;
   onExtractZip: (entry: FileEntry, destPath: string, destUri?: string) => Promise<void>;
+  onExtractZipEntries: (entries: FileEntry[], destPath: string, destUri?: string) => Promise<void>;
   onTransferEntries: (
     entries: FileEntry[],
     destPath: string,
@@ -130,12 +131,20 @@ function EmptySectionIcon({
   }
 }
 
-function FileTypeIcon({ kind, className = 'w-6 h-6' }: { kind: FileKind; className?: string }) {
+function FileTypeIcon({
+  kind,
+  className = 'w-6 h-6',
+  apkClassName = 'w-7 h-5',
+}: {
+  kind: FileKind;
+  className?: string;
+  apkClassName?: string;
+}) {
   switch (kind) {
     case 'folder':
       return <Folder className={`${className} text-amber-500 fill-amber-400/30`} aria-hidden="true" />;
     case 'apk':
-      return <ApkIcon className="w-7 h-5 text-green-600" />;
+      return <ApkIcon className={`${apkClassName} text-green-600`} />;
     case 'pdf':
       return <FileText className={`${className} text-rose-600`} aria-hidden="true" />;
     case 'doc':
@@ -151,6 +160,90 @@ function FileTypeIcon({ kind, className = 'w-6 h-6' }: { kind: FileKind; classNa
     default:
       return <FileText className={`${className} text-slate-500`} aria-hidden="true" />;
   }
+}
+
+function FileThumbnail({
+  entry,
+  roundedClass = '',
+}: {
+  entry: FileEntry;
+  roundedClass?: string;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
+  const [src, setSrc] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setLoaded(false);
+    setFailed(false);
+
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setShouldLoad(true);
+      return;
+    }
+
+    let cancelled = false;
+    const observer = new IntersectionObserver(
+      (observed) => {
+        if (!cancelled && observed.some((item) => item.isIntersecting)) {
+          setShouldLoad(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '250px' }
+    );
+    observer.observe(el);
+
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [entry.id]);
+
+  useEffect(() => {
+    if (!shouldLoad || entry.isInsideZip) {
+      setSrc(null);
+      return;
+    }
+
+    const preview = getPreviewUrl(entry);
+    if (!preview) {
+      setSrc(null);
+      return;
+    }
+
+    setSrc(preview.url);
+    return () => {
+      if (preview.isObjectUrl) {
+        URL.revokeObjectURL(preview.url);
+      }
+    };
+  }, [shouldLoad, entry]);
+
+  return (
+    <div
+      ref={containerRef}
+      className={`absolute inset-0 pointer-events-none ${roundedClass} overflow-hidden`}
+    >
+      {src && !failed && (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onLoad={() => setLoaded(true)}
+          onError={() => setFailed(true)}
+          className={`w-full h-full object-cover transition-opacity duration-150 ${
+            loaded ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+      )}
+    </div>
+  );
 }
 
 function getKindBg(kind: FileKind): string {
@@ -244,6 +337,7 @@ export function FilesBrowserView({
   onRenameEntry,
   onDeleteEntries,
   onExtractZip,
+  onExtractZipEntries,
   onTransferEntries,
   onShareEntries,
   emptyMessage,
@@ -251,7 +345,6 @@ export function FilesBrowserView({
 }: FilesBrowserViewProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [selectedItems, setSelectedItems] = useState<FileEntry[]>([]);
-  const [documentToOpen, setDocumentToOpen] = useState<FileEntry | null>(null);
 
   const [showNewFolderModal, setShowNewFolderModal] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
@@ -263,7 +356,7 @@ export function FilesBrowserView({
   const [showEditSheet, setShowEditSheet] = useState(false);
   const [showCleanModal, setShowCleanModal] = useState(false);
 
-  const [pickerMode, setPickerMode] = useState<'extract' | 'move' | 'copy' | null>(null);
+  const [pickerMode, setPickerMode] = useState<'extract' | 'extract_entries' | 'move' | 'copy' | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
   const holdTimerRef = useRef<number | null>(null);
@@ -274,7 +367,6 @@ export function FilesBrowserView({
 
   useEffect(() => {
     setSelectedItems([]);
-    setDocumentToOpen(null);
     setShowEditSheet(false);
     setShowRenameModal(false);
     setShowDeleteModal(false);
@@ -377,7 +469,7 @@ export function FilesBrowserView({
     }
 
     if (isDocumentEntry(entry, activeSection)) {
-      setDocumentToOpen(entry);
+      await onOpenWithApp(entry);
       return;
     }
 
@@ -454,9 +546,50 @@ export function FilesBrowserView({
     }
   };
 
+  const handleExtractSelectedEntriesHere = async () => {
+    if (zipSelected.length === 0 || isBusy) return;
+    const first = zipSelected[0];
+    const archivePath = first.zipArchivePath ?? '';
+    const parentPath = archivePath.includes('/')
+      ? archivePath.slice(0, archivePath.lastIndexOf('/'))
+      : '';
+    let parentUri: string | undefined;
+    if (
+      first.zipArchiveUri &&
+      first.zipArchiveUri.includes('/storage/') &&
+      !first.zipArchiveUri.includes('/storage/emulated/')
+    ) {
+      parentUri = first.zipArchiveUri.slice(0, first.zipArchiveUri.lastIndexOf('/'));
+    }
+
+    setIsBusy(true);
+    setShowEditSheet(false);
+    try {
+      await onExtractZipEntries(zipSelected, parentPath, parentUri);
+      setSelectedItems([]);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
   const handlePickerConfirm = async (destPath: string, destUri?: string) => {
+    if (!pickerMode || isBusy) return;
+    if (pickerMode === 'extract_entries') {
+      const zipTargets = selectedItems.filter((item) => item.isInsideZip && item.zipEntryPath);
+      if (zipTargets.length === 0) return;
+      setPickerMode(null);
+      setIsBusy(true);
+      try {
+        await onExtractZipEntries(zipTargets, destPath, destUri);
+        setSelectedItems([]);
+      } finally {
+        setIsBusy(false);
+      }
+      return;
+    }
+
     const targets = selectedItems.filter((item) => !item.isInsideZip);
-    if (targets.length === 0 || !pickerMode || isBusy) return;
+    if (targets.length === 0) return;
     const mode = pickerMode;
     setPickerMode(null);
     setIsBusy(true);
@@ -481,7 +614,10 @@ export function FilesBrowserView({
   const hasSelection = selectedItems.length > 0;
   const actionItem = selectedItems.length === 1 ? selectedItems[0] : null;
   const editableSelected = selectedItems.filter((item) => !item.isInsideZip);
+  const zipSelected = selectedItems.filter((item) => item.isInsideZip && Boolean(item.zipEntryPath));
   const canEditSelected = editableSelected.length > 0;
+  const canOpenEditSheet = canEditSelected || zipSelected.length > 0;
+  const canExtractZipSelection = zipSelected.length > 0 && editableSelected.length === 0;
   const shareableSelected = selectedItems.filter((item) => item.kind !== 'folder' && !item.isInsideZip);
   const canShareSelected = shareableSelected.length > 0;
   const canRenameSelected = Boolean(actionItem && !actionItem.isInsideZip);
@@ -528,32 +664,56 @@ export function FilesBrowserView({
       className="flex-1 min-h-0 w-full flex flex-col overflow-hidden"
     >
       <div className="shrink-0 w-full bg-white dark:bg-slate-900">
-        <div className="w-full px-3 sm:px-4 h-12 flex items-center justify-between gap-2">
-          <div className="min-w-0 ps-0.5 flex items-center gap-2 text-sm font-medium leading-none text-slate-600 dark:text-slate-300 tabular-nums truncate">
-            <span className="truncate leading-normal">
-              {isScanning ? t.scanningFiles : t.formatItemsCount(items.length)}
-            </span>
-            {!isSubfolder && activeSection === 'phone' && storageStats.phone && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="truncate leading-normal">
-                  {t.formatStorageUsage(
-                    formatStorageSize(storageStats.phone.usedBytes),
-                    formatStorageSize(storageStats.phone.totalBytes)
-                  )}
-                </span>
-              </>
-            )}
-            {!isSubfolder && activeSection === 'sd' && storageStats.sd && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="truncate leading-normal">
-                  {t.formatStorageUsage(
-                    formatStorageSize(storageStats.sd.usedBytes),
-                    formatStorageSize(storageStats.sd.totalBytes)
-                  )}
-                </span>
-              </>
+        <div className="w-full px-3 sm:px-4 min-h-12 py-1.5 flex items-center justify-between gap-2">
+          <div className="min-w-0 flex-1 ps-0.5 flex flex-col justify-center gap-1">
+            <div className="min-w-0 flex items-center gap-2 text-sm font-medium leading-none text-slate-600 dark:text-slate-300 tabular-nums truncate">
+              <span className="truncate leading-normal">
+                {isScanning && items.length === 0
+                  ? t.scanningFiles
+                  : t.formatItemsCount(items.length)}
+              </span>
+              {!isSubfolder && !isSearching && activeSection === 'phone' && storageStats.phone && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="truncate leading-normal">
+                    {t.formatStorageUsage(
+                      formatStorageSize(storageStats.phone.usedBytes),
+                      formatStorageSize(storageStats.phone.totalBytes)
+                    )}
+                  </span>
+                </>
+              )}
+              {!isSubfolder && !isSearching && activeSection === 'sd' && storageStats.sd && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="truncate leading-normal">
+                    {t.formatStorageUsage(
+                      formatStorageSize(storageStats.sd.usedBytes),
+                      formatStorageSize(storageStats.sd.totalBytes)
+                    )}
+                  </span>
+                </>
+              )}
+            </div>
+
+            {!isSubfolder && !isSearching && (activeSection === 'phone' || activeSection === 'sd') && (
+              <div className="w-full max-w-xs h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    activeSection === 'phone'
+                      ? 'bg-blue-600 dark:bg-blue-400'
+                      : 'bg-teal-600 dark:bg-teal-400'
+                  }`}
+                  style={{
+                    width: (() => {
+                      const stats = activeSection === 'phone' ? storageStats.phone : storageStats.sd;
+                      return stats && stats.totalBytes > 0
+                        ? `${Math.min(100, Math.max(0, (stats.usedBytes / stats.totalBytes) * 100))}%`
+                        : '0%';
+                    })(),
+                  }}
+                />
+              </div>
             )}
           </div>
 
@@ -617,20 +777,25 @@ export function FilesBrowserView({
                   onPointerCancel={cancelLongPressTimer}
                   onContextMenu={(e) => e.preventDefault()}
                   onClick={() => handleItemClick(entry)}
-                  className={`group select-none absolute inset-0 w-full h-full p-3 rounded-lg text-left dir-rtl:text-right flex flex-col justify-between gap-2 transition-all duration-150 cursor-pointer focus:outline-none bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md hover:shadow-slate-900/5 ${
+                  className={`group select-none absolute inset-0 w-full h-full p-2 sm:p-2.5 rounded-lg text-left dir-rtl:text-right flex flex-col gap-1.5 transition-all duration-150 cursor-pointer focus:outline-none bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md hover:shadow-slate-900/5 ${
                     isFolder ? '' : 'active:scale-[0.99]'
                   }`}
                 >
                   <div
-                    className={`relative w-10 h-10 rounded-lg ${getKindBg(entry.kind)} flex items-center justify-center shrink-0 transition-transform duration-150 ${
-                      isFolder ? '' : 'group-hover:scale-105'
+                    className={`relative flex-1 w-full min-h-0 rounded-md ${getKindBg(entry.kind)} flex items-center justify-center overflow-hidden transition-transform duration-150 ${
+                      isFolder ? '' : 'group-hover:scale-[1.02]'
                     }`}
                   >
-                    <FileTypeIcon kind={entry.kind} className="w-5 h-5" />
+                    <FileTypeIcon
+                      kind={entry.kind}
+                      className="w-10 h-10 sm:w-12 sm:h-12"
+                      apkClassName="w-12 h-9 sm:w-14 sm:h-10"
+                    />
+                    {entry.kind === 'image' && <FileThumbnail entry={entry} />}
                     {isSelected && (
                       <span
                         aria-hidden="true"
-                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-blue-600 text-white border-2 border-white dark:border-slate-900 flex items-center justify-center shadow-sm"
+                        className="absolute top-1.5 right-1.5 dir-rtl:right-auto dir-rtl:left-1.5 z-10 w-5 h-5 rounded-full bg-blue-600 text-white border-2 border-white dark:border-slate-900 flex items-center justify-center shadow-sm"
                       >
                         <Check className="w-3 h-3" strokeWidth={3} />
                       </span>
@@ -688,10 +853,13 @@ export function FilesBrowserView({
                     className={`relative w-10 h-10 rounded-xl ${getKindBg(entry.kind)} flex items-center justify-center shrink-0 mr-3.5 dir-rtl:mr-0 dir-rtl:ml-3.5`}
                   >
                     <FileTypeIcon kind={entry.kind} className="w-5 h-5" />
+                    {entry.kind === 'image' && (
+                      <FileThumbnail entry={entry} roundedClass="rounded-xl" />
+                    )}
                     {isSelected && (
                       <span
                         aria-hidden="true"
-                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-blue-600 text-white border-2 border-white dark:border-slate-900 flex items-center justify-center shadow-sm"
+                        className="absolute -top-1.5 -right-1.5 z-10 w-5 h-5 rounded-full bg-blue-600 text-white border-2 border-white dark:border-slate-900 flex items-center justify-center shadow-sm"
                       >
                         <Check className="w-3 h-3" strokeWidth={3} />
                       </span>
@@ -760,13 +928,13 @@ export function FilesBrowserView({
             <>
               <button
                 type="button"
-                disabled={!canEditSelected || isBusy}
+                disabled={!canOpenEditSheet || isBusy}
                 onClick={() => setShowEditSheet(true)}
                 className={`icon-btn flex-1 min-w-0 h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center transition-colors cursor-pointer focus:outline-none ${
                   showEditSheet
                     ? 'text-blue-600 dark:text-blue-400 bg-blue-100/60 dark:bg-blue-950/60'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100 active:text-blue-600 dark:active:text-blue-400 active:bg-blue-100/60 dark:active:bg-blue-950/60'
-                } ${!canEditSelected ? 'opacity-40 cursor-not-allowed' : ''}`}
+                } ${!canOpenEditSheet ? 'opacity-40 cursor-not-allowed' : ''}`}
               >
                 <Pencil className="w-[18px] h-[18px] shrink-0 mb-1" aria-hidden="true" />
                 <span className="text-[10.5px] sm:text-[11px] font-medium leading-none truncate max-w-full">
@@ -899,18 +1067,18 @@ export function FilesBrowserView({
               placeholder={t.folderNamePlaceholder}
               className="w-full px-1 pt-2 pb-[1px] leading-[1.15] appearance-none bg-transparent border-0 border-b-2 border-slate-300 dark:border-slate-600 rounded-none text-base text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-blue-600 dark:focus:border-blue-400 transition-colors"
             />
-            <div className="flex pt-1">
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button
                 type="submit"
                 disabled={!newFolderName.trim() || isBusy}
-                className="flex-1 min-h-[44px] px-4 py-2 mr-2.5 dir-rtl:mr-0 dir-rtl:ml-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer focus:outline-none"
+                className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer focus:outline-none flex items-center justify-center"
               >
                 {t.createAction}
               </button>
               <button
                 type="button"
                 onClick={() => setShowNewFolderModal(false)}
-                className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium cursor-pointer focus:outline-none"
+                className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium cursor-pointer focus:outline-none flex items-center justify-center"
               >
                 {t.cancel}
               </button>
@@ -940,18 +1108,18 @@ export function FilesBrowserView({
               onChange={(e) => setRenameValue(e.target.value)}
               className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:border-blue-600"
             />
-            <div className="flex gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="submit"
                 disabled={!renameValue.trim() || isBusy}
-                className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer focus:outline-none"
+                className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer focus:outline-none flex items-center justify-center"
               >
                 {t.saveRename}
               </button>
               <button
                 type="button"
                 onClick={() => setShowRenameModal(false)}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium cursor-pointer focus:outline-none"
+                className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium cursor-pointer focus:outline-none flex items-center justify-center"
               >
                 {t.cancel}
               </button>
@@ -1041,19 +1209,19 @@ export function FilesBrowserView({
                 ? t.deleteConfirmMessage(actionItem.name)
                 : t.deleteConfirmMultiple(editableSelected.length)}
             </p>
-            <div className="flex pt-1">
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button
                 type="button"
                 disabled={isBusy}
                 onClick={handleConfirmDelete}
-                className="flex-1 min-h-[44px] px-4 py-2 mr-2.5 dir-rtl:mr-0 dir-rtl:ml-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer focus:outline-none flex items-center justify-center"
+                className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer focus:outline-none flex items-center justify-center"
               >
                 {t.deleteAction}
               </button>
               <button
                 type="button"
                 onClick={() => setShowDeleteModal(false)}
-                className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium cursor-pointer focus:outline-none flex items-center justify-center"
+                className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium cursor-pointer focus:outline-none flex items-center justify-center"
               >
                 {t.cancel}
               </button>
@@ -1085,6 +1253,31 @@ export function FilesBrowserView({
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
+
+            {canExtractZipSelection && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditSheet(false);
+                    setPickerMode('extract_entries');
+                  }}
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-sm font-semibold flex items-center cursor-pointer focus:outline-none"
+                >
+                  <FolderInput className="w-4 h-4 shrink-0 mr-3 dir-rtl:mr-0 dir-rtl:ml-3" aria-hidden="true" />
+                  <span>{t.extractToFolder}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExtractSelectedEntriesHere}
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-medium flex items-center cursor-pointer focus:outline-none"
+                >
+                  <FileArchive className="w-4 h-4 shrink-0 mr-3 dir-rtl:mr-0 dir-rtl:ml-3" aria-hidden="true" />
+                  <span>{t.extractHere}</span>
+                </button>
+              </>
+            )}
 
             {isSelectedZip && (
               <>
@@ -1179,7 +1372,7 @@ export function FilesBrowserView({
           isRtl={isRtl}
           title={t.chooseTargetFolder}
           confirmLabel={
-            pickerMode === 'extract'
+            pickerMode === 'extract' || pickerMode === 'extract_entries'
               ? t.extractIntoThisFolder
               : pickerMode === 'move'
               ? t.moveHere
@@ -1192,138 +1385,6 @@ export function FilesBrowserView({
         />
       )}
 
-      {documentToOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="document-open-title"
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200"
-          onClick={() => setDocumentToOpen(null)}
-        >
-          <div
-            className="w-full max-w-md bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-800 p-5 space-y-4 max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className={`w-12 h-12 rounded-2xl ${getKindBg(
-                    documentToOpen.kind
-                  )} flex items-center justify-center shrink-0`}
-                >
-                  <FileTypeIcon kind={documentToOpen.kind} className="w-6 h-6" />
-                </div>
-                <div className="min-w-0">
-                  <h3
-                    id="document-open-title"
-                    className="font-semibold text-slate-900 dark:text-slate-100 text-base sm:text-lg leading-tight truncate"
-                  >
-                    {documentToOpen.name}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {t.openDocumentSubtitle}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDocumentToOpen(null)}
-                aria-label={t.close}
-                className="icon-btn w-9 h-9 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="space-y-2.5 pt-1">
-              {/* Option 1: Phone Apps */}
-              <button
-                type="button"
-                onClick={async () => {
-                  const target = documentToOpen;
-                  setDocumentToOpen(null);
-                  await onOpenWithApp(target);
-                }}
-                className="w-full p-3.5 rounded-2xl bg-blue-50/70 hover:bg-blue-100/70 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 border border-blue-200/80 dark:border-blue-800/60 flex items-center text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none group"
-              >
-                <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 mr-3.5 dir-rtl:mr-0 dir-rtl:ml-3.5 shadow-sm group-hover:scale-105 transition-transform">
-                  <Smartphone className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-sm text-blue-900 dark:text-blue-100">
-                      {t.openWithPhoneApps}
-                    </span>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-200/80 dark:bg-blue-800/70 text-blue-800 dark:text-blue-200">
-                      {isRtl ? 'מומלץ' : 'Recommended'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-blue-700/80 dark:text-blue-300/80 mt-0.5 line-clamp-2">
-                    {t.openWithPhoneAppsDesc}
-                  </p>
-                </div>
-                <ExternalLink className="w-4 h-4 text-blue-500 shrink-0 ml-2 dir-rtl:ml-0 dir-rtl:mr-2" aria-hidden="true" />
-              </button>
-
-              {/* Option 2: In-app preview & details */}
-              <button
-                type="button"
-                onClick={() => {
-                  const target = documentToOpen;
-                  setDocumentToOpen(null);
-                  onSelectFile(target);
-                }}
-                className="w-full p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/70 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/60 flex items-center text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none"
-              >
-                <div className="w-10 h-10 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 mr-3.5 dir-rtl:mr-0 dir-rtl:ml-3.5">
-                  <FileText className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <span className="font-semibold text-sm text-slate-900 dark:text-slate-100 block">
-                    {t.inAppPreview}
-                  </span>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                    {t.inAppPreviewDesc}
-                  </p>
-                </div>
-              </button>
-
-              {/* Option 3: Share */}
-              <button
-                type="button"
-                onClick={async () => {
-                  const target = documentToOpen;
-                  setDocumentToOpen(null);
-                  await onShareEntries([target]);
-                }}
-                className="w-full p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/70 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/60 flex items-center text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none"
-              >
-                <div className="w-10 h-10 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 mr-3.5 dir-rtl:mr-0 dir-rtl:ml-3.5">
-                  <Share2 className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <span className="font-semibold text-sm text-slate-900 dark:text-slate-100 block">
-                    {t.shareDocumentOption}
-                  </span>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                    {t.shareDocumentOptionDesc}
-                  </p>
-                </div>
-              </button>
-            </div>
-
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => setDocumentToOpen(null)}
-                className="w-full py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus:outline-none"
-              >
-                {t.cancel}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {selectedFile && (
         <div
@@ -1444,6 +1505,21 @@ export function FilesBrowserView({
             </dl>
 
             <div className="mt-6 flex flex-col gap-2">
+              {selectedFile.isInsideZip && selectedFile.zipEntryPath && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const f = selectedFile;
+                    onCloseFileModal();
+                    setSelectedItems([f]);
+                    setPickerMode('extract_entries');
+                  }}
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium text-center transition-colors cursor-pointer focus:outline-none flex items-center justify-center gap-2"
+                >
+                  <FolderInput className="w-4 h-4" aria-hidden="true" />
+                  <span>{t.extractToFolder}</span>
+                </button>
+              )}
               {selectedFile.kind === 'apk' && !selectedFile.isInsideZip && (
                 <button
                   type="button"

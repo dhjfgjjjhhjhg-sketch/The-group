@@ -20,6 +20,7 @@ interface TopBarProps {
   onExitEditMode: () => void;
   onEnterReorderMode: () => void;
   onExitReorderMode: () => void;
+  onResetCategories: () => void;
   onRunDiagnostics: () => void;
   onOpenSearch: () => void;
   onCloseSearch: () => void;
@@ -43,12 +44,14 @@ export function TopBar({
   onExitEditMode,
   onEnterReorderMode,
   onExitReorderMode,
+  onResetCategories,
   onRunDiagnostics,
   onOpenSearch,
   onCloseSearch,
   onSearchChange,
 }: TopBarProps) {
   const isHome = activeSection === 'home';
+  const isSettings = activeSection === 'settings';
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -106,6 +109,10 @@ export function TopBar({
   useEffect(() => {
     if (isSearchOpen) {
       searchInputRef.current?.focus();
+      const timer = window.setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 40);
+      return () => window.clearTimeout(timer);
     }
   }, [isSearchOpen]);
 
@@ -133,43 +140,61 @@ export function TopBar({
 
   return (
     <header className="fixed top-0 inset-x-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800/80">
-      <div className="relative w-full px-3 sm:px-4 h-16 flex items-center justify-between">
+      <div className="relative w-full px-3 sm:px-4 h-16 flex items-center justify-between gap-2">
         {isSearchOpen ? (
-          <div className="flex-1 flex items-center min-w-0">
-            <button
-              type="button"
-              onClick={onCloseSearch}
-              aria-label={t.back}
-              className="icon-btn w-11 h-11 -ml-2 mr-1.5 sm:mr-2.5 dir-rtl:ml-1.5 sm:dir-rtl:ml-2.5 dir-rtl:-mr-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
-            >
-              {isRtl ? (
-                <ArrowRight className="w-5 h-5" aria-hidden="true" />
-              ) : (
-                <ArrowLeft className="w-5 h-5" aria-hidden="true" />
-              )}
-            </button>
-            <div className="flex-1 min-w-0 flex items-center px-1">
+          <>
+            <div className="flex items-center min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={onCloseSearch}
+                aria-label={t.back}
+                className="icon-btn w-11 h-11 -ml-2 mr-1.5 sm:mr-2.5 dir-rtl:ml-1.5 sm:dir-rtl:ml-2.5 dir-rtl:-mr-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
+              >
+                {isRtl ? (
+                  <ArrowRight className="w-5 h-5" aria-hidden="true" />
+                ) : (
+                  <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+                )}
+              </button>
+
               <input
                 ref={searchInputRef}
                 type="text"
+                inputMode="search"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={t.searchPlaceholder}
-                className="w-full bg-transparent border-none outline-none text-base text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500"
+                aria-label={t.search}
+                className="w-full min-w-0 h-11 bg-transparent border-none outline-none text-base sm:text-lg font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500"
                 autoFocus
               />
             </div>
-            {searchQuery.length > 0 && (
+
+            <div className="flex items-center shrink-0">
+              {searchQuery.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSearchChange('');
+                    searchInputRef.current?.focus();
+                  }}
+                  aria-label={t.close}
+                  className="icon-btn w-11 h-11 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
+                >
+                  <X className="w-5 h-5" aria-hidden="true" />
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() => onSearchChange('')}
-                aria-label={t.cancel}
-                className="icon-btn w-10 h-10 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0 focus:outline-none"
+                onClick={onOpenMenu}
+                aria-label={t.openMenu}
+                className="icon-btn w-11 h-11 -mr-2 dir-rtl:mr-0 dir-rtl:-ml-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
               >
-                <X className="w-4 h-4" aria-hidden="true" />
+                <Menu className="w-[22px] h-[22px]" aria-hidden="true" />
               </button>
-            )}
-          </div>
+            </div>
+          </>
         ) : (
           <>
             <div className="flex items-center min-w-0">
@@ -211,36 +236,49 @@ export function TopBar({
               </h1>
             </div>
 
-            <div className="flex items-center shrink-0">
-              {isHome && (isEditMode || isReorderMode) && (
+            {!isSettings && (
+              <div className="flex items-center shrink-0">
+                {isHome && (isEditMode || isReorderMode) && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={onResetCategories}
+                      aria-label={t.resetDefault}
+                      className="h-9 px-2 bg-transparent text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white active:text-blue-700 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center justify-center transition-colors cursor-pointer focus:outline-none shrink-0"
+                    >
+                      {t.resetDefault}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={isEditMode ? onExitEditMode : onExitReorderMode}
+                      aria-label={t.done}
+                      className="icon-btn w-11 h-11 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
+                    >
+                      <Check className="w-5 h-5" strokeWidth={2.2} aria-hidden="true" />
+                    </button>
+                  </>
+                )}
+
                 <button
                   type="button"
-                  onClick={isEditMode ? onExitEditMode : onExitReorderMode}
-                  aria-label={t.done}
-                  className="w-9 h-9 mr-2 dir-rtl:mr-0 dir-rtl:ml-2 rounded-xl bg-blue-600 text-white shadow-sm hover:bg-blue-700 flex items-center justify-center transition-colors cursor-pointer focus:outline-none shrink-0"
+                  onClick={onOpenSearch}
+                  aria-label={t.search}
+                  className="icon-btn w-11 h-11 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
                 >
-                  <Check className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
+                  <Search className="w-5 h-5" aria-hidden="true" />
                 </button>
-              )}
 
-              <button
-                type="button"
-                onClick={onOpenSearch}
-                aria-label={t.search}
-                className="icon-btn w-11 h-11 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
-              >
-                <Search className="w-5 h-5" aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenMenu}
-                aria-label={t.openMenu}
-                className="icon-btn w-11 h-11 -mr-2 dir-rtl:mr-0 dir-rtl:-ml-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
-              >
-                <Menu className="w-[22px] h-[22px]" aria-hidden="true" />
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={onOpenMenu}
+                  aria-label={t.openMenu}
+                  className="icon-btn w-11 h-11 -mr-2 dir-rtl:mr-0 dir-rtl:-ml-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
+                >
+                  <Menu className="w-[22px] h-[22px]" aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </>
         )}
 

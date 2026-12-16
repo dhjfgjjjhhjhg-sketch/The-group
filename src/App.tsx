@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Search } from 'lucide-react';
 import { DiagnosticsModal } from './components/DiagnosticsModal';
 import { FilesBrowserView } from './components/FilesBrowserView';
 import { HomeView } from './components/HomeView';
@@ -26,12 +27,15 @@ import {
   detectCategoriesForEntry,
   DeviceStorageStats,
   extractZipArchive,
+  extractZipEntriesToFolder,
   getDeviceStorageStats,
   getFileUniqueKey,
   installApkOnDevice,
   loadZipArchiveTree,
   openWithSystemChooser,
+  readCachedScanSnapshot,
   renameEntryOnDevice,
+  saveCachedScanSnapshot,
   scanDeviceStorageAutomatically,
   sendPhoneStorageNotification,
   shareEntriesOnDevice,
@@ -216,13 +220,19 @@ export default function App() {
     readStoredMenuCategoryOrder
   );
 
-  const [scannedFiles, setScannedFiles] = useState<FileEntry[]>([]);
-  const [phoneTree, setPhoneTree] = useState<FileEntry[]>([]);
-  const [sdTree, setSdTree] = useState<FileEntry[]>([]);
-  const [storageStats, setStorageStats] = useState<DeviceStorageStats>({
-    phone: null,
-    sd: null,
-  });
+  const [cachedSnapshot] = useState(() => readCachedScanSnapshot());
+  const [scannedFiles, setScannedFiles] = useState<FileEntry[]>(
+    () => cachedSnapshot?.flatFiles ?? []
+  );
+  const [phoneTree, setPhoneTree] = useState<FileEntry[]>(
+    () => cachedSnapshot?.phoneTree ?? []
+  );
+  const [sdTree, setSdTree] = useState<FileEntry[]>(
+    () => cachedSnapshot?.sdTree ?? []
+  );
+  const [storageStats, setStorageStats] = useState<DeviceStorageStats>(
+    () => cachedSnapshot?.stats ?? { phone: null, sd: null }
+  );
   const [isScanning, setIsScanning] = useState(false);
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
   const [errorCopied, setErrorCopied] = useState(false);
@@ -252,26 +262,43 @@ export default function App() {
 
   const scanInFlightRef = useRef(false);
   const lastScanTimestampRef = useRef(0);
+  const hasScannedDataRef = useRef(
+    Boolean(
+      cachedSnapshot &&
+        (cachedSnapshot.flatFiles.length > 0 ||
+          cachedSnapshot.phoneTree.length > 0 ||
+          cachedSnapshot.sdTree.length > 0)
+    )
+  );
 
   const runStorageScan = useCallback(
     async (force = false) => {
       if (scanInFlightRef.current && !force) return null;
       const now = Date.now();
-      if (!force && now - lastScanTimestampRef.current < 1200) return null;
+      if (!force && now - lastScanTimestampRef.current < 15000) return null;
 
       scanInFlightRef.current = true;
       lastScanTimestampRef.current = now;
-      setIsScanning(true);
+      if (!hasScannedDataRef.current) {
+        setIsScanning(true);
+      }
 
       try {
         const [result, stats] = await Promise.all([
           scanDeviceStorageAutomatically(language),
           getDeviceStorageStats(),
         ]);
+        hasScannedDataRef.current = true;
         setScannedFiles(result.flatFiles);
         setPhoneTree(result.phoneTree);
         setSdTree(result.sdTree);
         setStorageStats(stats);
+        saveCachedScanSnapshot({
+          flatFiles: result.flatFiles,
+          phoneTree: result.phoneTree,
+          sdTree: result.sdTree,
+          stats,
+        });
 
         setFolderStack((prevStack) => {
           if (prevStack.length === 0) return prevStack;
@@ -625,6 +652,11 @@ export default function App() {
     setMenuHiddenCategoryIds((prev) => prev.filter((item) => item !== id));
   };
 
+  const handleResetHomeCategories = () => {
+    setHiddenCategoryIds([]);
+    setCategoryOrder(DEFAULT_CATEGORY_ORDER);
+  };
+
   const handleResetMenuCategories = () => {
     setMenuHiddenCategoryIds([]);
     setMenuCategoryOrder(DEFAULT_CATEGORY_ORDER);
@@ -811,14 +843,11 @@ export default function App() {
     return Array.from(map.values());
   }, [scannedFiles, phoneTree, sdTree]);
 
+  const hasActiveSearchQuery = isSearchOpen && Boolean(searchQuery.trim());
+
   const displayedItems = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     if (!isSearchOpen || !query) {
-      if (isSearchOpen && (activeSection === 'home' || activeSection === 'settings')) {
-        return sectionItemsBySection.recent.length > 0
-          ? sectionItemsBySection.recent
-          : allSearchableEntries.slice(0, 40);
-      }
       return activeItems;
     }
 
@@ -847,7 +876,6 @@ export default function App() {
     activeSection,
     activeItems,
     allSearchableEntries,
-    sectionItemsBySection.recent,
   ]);
 
   const activeBrowserTitle = currentFolder
@@ -1057,6 +1085,21 @@ export default function App() {
     }
   };
 
+  const handleExtractZipEntries = async (
+    entries: FileEntry[],
+    destPath: string,
+    destUri?: string
+  ) => {
+    showNotice(t.extracting);
+    try {
+      const res = await extractZipEntriesToFolder(entries, destPath, destUri);
+      await runStorageScan(true);
+      showNotice(t.extractSuccess(res.count));
+    } catch {
+      showNotice(t.operationFailed);
+    }
+  };
+
   const handleTransferEntries = async (
     entries: FileEntry[],
     destPath: string,
@@ -1155,6 +1198,7 @@ export default function App() {
         onExitEditMode={() => setIsEditMode(false)}
         onEnterReorderMode={handleEnterReorderMode}
         onExitReorderMode={() => setIsReorderMode(false)}
+        onResetCategories={handleResetHomeCategories}
         onRunDiagnostics={() => {
           setShowDiagnostics(true);
         }}
@@ -1181,7 +1225,21 @@ export default function App() {
       />
 
       <main className="flex-1 min-h-0 w-full pt-16 flex flex-col overflow-hidden">
-        {activeSection === 'home' && !isSearchOpen ? (
+        {isSearchOpen && !hasActiveSearchQuery ? (
+          <section
+            aria-label={t.search}
+            className="flex-1 min-h-0 w-full flex flex-col items-center justify-center px-6 text-center bg-white dark:bg-slate-900"
+          >
+            <Search
+              className="w-12 h-12 text-slate-300 dark:text-slate-600 mb-3"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+              {t.searchPlaceholder}
+            </p>
+          </section>
+        ) : activeSection === 'home' && !hasActiveSearchQuery ? (
           <HomeView
             t={t}
             categoryOrder={categoryOrder}
@@ -1193,7 +1251,7 @@ export default function App() {
             onRestoreCategory={handleRestoreCategory}
             onReorderCategories={setCategoryOrder}
           />
-        ) : activeSection === 'settings' && !isSearchOpen ? (
+        ) : activeSection === 'settings' && !hasActiveSearchQuery ? (
           <SettingsView
             t={t}
             fontSize={fontSize}
@@ -1215,7 +1273,7 @@ export default function App() {
             isSubfolder={Boolean(currentFolder)}
             currentFolder={currentFolder}
             sectionTitle={
-              isSearchOpen && (activeSection === 'home' || activeSection === 'settings')
+              hasActiveSearchQuery && (activeSection === 'home' || activeSection === 'settings')
                 ? t.search
                 : activeBrowserTitle
             }
@@ -1251,11 +1309,12 @@ export default function App() {
             onRenameEntry={handleRenameEntry}
             onDeleteEntries={handleDeleteEntries}
             onExtractZip={handleExtractZip}
+            onExtractZipEntries={handleExtractZipEntries}
             onTransferEntries={handleTransferEntries}
             onShareEntries={handleShareEntries}
-            isSearching={isSearchOpen && Boolean(searchQuery.trim())}
+            isSearching={hasActiveSearchQuery}
             emptyMessage={
-              isSearchOpen && Boolean(searchQuery.trim()) ? t.noSearchResults : undefined
+              hasActiveSearchQuery ? t.noSearchResults : undefined
             }
           />
         )}

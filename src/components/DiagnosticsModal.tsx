@@ -313,12 +313,12 @@ export function DiagnosticsModal({
               </p>
             </div>
 
-            <div className="w-full flex pt-1">
+            <div className="w-full grid grid-cols-2 gap-2.5 pt-1">
               <button
                 type="button"
                 disabled={isDeleting}
                 onClick={handleConfirmDelete}
-                className="flex-1 min-h-[42px] px-4 mr-2.5 dir-rtl:mr-0 dir-rtl:ml-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center"
+                className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center"
               >
                 {isDeleting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -330,7 +330,7 @@ export function DiagnosticsModal({
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setShowConfirmModal(false)}
-                className="flex-1 min-h-[42px] px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-sm font-medium transition-colors cursor-pointer"
+                className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-sm font-medium transition-colors cursor-pointer flex items-center justify-center"
               >
                 {t.cancel}
               </button>

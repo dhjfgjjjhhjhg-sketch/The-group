@@ -33,6 +33,10 @@ export interface FileEntry {
   children?: FileEntry[];
   isZipArchive?: boolean;
   isInsideZip?: boolean;
+  zipArchivePath?: string;
+  zipArchiveUri?: string;
+  zipArchiveFile?: File;
+  zipEntryPath?: string;
 }
 
 export interface CategoryMeta {
@@ -74,7 +78,7 @@ export const HOME_CATEGORIES: CategoryMeta[] = [
   },
   {
     id: 'gallery',
-    title: 'גלריה',
+    title: 'תמונות',
     accentBg: 'bg-emerald-50 dark:bg-emerald-950/45',
     accentText: 'text-emerald-600 dark:text-emerald-400',
     accentBorder: 'border-emerald-100 dark:border-emerald-900/60',
@@ -125,7 +129,7 @@ export const SECTION_TITLES: Record<SectionId, string> = {
   downloads: 'הורדות',
   bluetooth: 'שיתוף בלוטוס',
   recordings: 'הקלטות',
-  gallery: 'גלריה',
+  gallery: 'תמונות',
   documents: 'מסמכים',
   liked: 'אהבתי',
   saved: 'שמורים',

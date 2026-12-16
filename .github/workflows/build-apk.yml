@@ -88,6 +88,22 @@ jobs:
                       <action android:name="android.intent.action.VIEW" />
                       <data android:mimeType="application/pdf" />
                   </intent>
+                  <intent>
+                      <action android:name="android.intent.action.VIEW" />
+                      <data android:mimeType="text/*" />
+                  </intent>
+                  <intent>
+                      <action android:name="android.intent.action.VIEW" />
+                      <data android:mimeType="application/*" />
+                  </intent>
+                  <intent>
+                      <action android:name="android.intent.action.SEND" />
+                      <data android:mimeType="*/*" />
+                  </intent>
+                  <intent>
+                      <action android:name="android.intent.action.SEND_MULTIPLE" />
+                      <data android:mimeType="*/*" />
+                  </intent>
               </queries>`;
             xml = xml.replace('</manifest>', `${queriesBlock}\n</manifest>`);
           }
@@ -420,22 +436,20 @@ jobs:
                       viewIntent.setDataAndType(contentUri, mime);
                       viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
-                      PackageManager pm = getContext().getPackageManager();
-                      List<ResolveInfo> handlers = pm.queryIntentActivities(viewIntent, 0);
-                      if (handlers == null || handlers.isEmpty()) {
+                      Intent chooser = Intent.createChooser(viewIntent, chooserTitle);
+                      try {
+                          if (getActivity() != null) {
+                              getActivity().startActivity(chooser);
+                          } else {
+                              chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                              getContext().startActivity(chooser);
+                          }
+                      } catch (android.content.ActivityNotFoundException ex) {
                           JSObject res = new JSObject();
                           res.put("opened", false);
                           res.put("noAppFound", true);
                           call.resolve(res);
                           return;
-                      }
-
-                      Intent chooser = Intent.createChooser(viewIntent, chooserTitle);
-                      if (getActivity() != null) {
-                          getActivity().startActivity(chooser);
-                      } else {
-                          chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                          getContext().startActivity(chooser);
                       }
 
                       JSObject res = new JSObject();
@@ -505,6 +519,24 @@ jobs:
                   String rawUri = call.getString("uri", "");
                   String destPath = call.getString("destPath", "");
                   String destUri = call.getString("destUri", "");
+                  JSArray entryPathsArray = call.getArray("entryPaths");
+
+                  List<String> selectedPaths = new ArrayList<>();
+                  if (entryPathsArray != null) {
+                      for (int i = 0; i < entryPathsArray.length(); i++) {
+                          try {
+                              String item = entryPathsArray.getString(i);
+                              if (item != null) {
+                                  String cleaned = item.replaceAll("^/+|/+$", "");
+                                  if (!cleaned.isEmpty()) {
+                                      selectedPaths.add(cleaned);
+                                  }
+                              }
+                          } catch (Exception ignored) {
+                              // ignore malformed entry
+                          }
+                      }
+                  }
 
                   File zipSource = resolveDeviceFile(rawPath, rawUri);
                   if (zipSource == null || !zipSource.exists()) {
@@ -526,7 +558,29 @@ jobs:
                           try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(zipSource)))) {
                               ZipEntry entry;
                               while ((entry = zis.getNextEntry()) != null) {
-                                  File outFile = new File(destDir, entry.getName());
+                                  String relativeOut = entry.getName();
+                                  if (!selectedPaths.isEmpty()) {
+                                      String cleanEntry = relativeOut.replaceAll("^/+|/+$", "");
+                                      String matchedOut = null;
+                                      for (String sel : selectedPaths) {
+                                          int slashIdx = sel.lastIndexOf('/');
+                                          String baseName = slashIdx >= 0 ? sel.substring(slashIdx + 1) : sel;
+                                          if (cleanEntry.equals(sel)) {
+                                              matchedOut = baseName;
+                                              break;
+                                          } else if (cleanEntry.startsWith(sel + "/")) {
+                                              matchedOut = baseName + "/" + cleanEntry.substring(sel.length() + 1);
+                                              break;
+                                          }
+                                      }
+                                      if (matchedOut == null) {
+                                          zis.closeEntry();
+                                          continue;
+                                      }
+                                      relativeOut = matchedOut;
+                                  }
+
+                                  File outFile = new File(destDir, relativeOut);
                                   String outCanonical = outFile.getCanonicalPath();
                                   if (!outCanonical.equals(destCanonical) && !outCanonical.startsWith(destCanonical + File.separator)) {
                                       zis.closeEntry();
@@ -885,7 +939,6 @@ jobs:
 
                   try {
                       ArrayList<Uri> uris = new ArrayList<>();
-                      ArrayList<String> mimes = new ArrayList<>();
 
                       for (int i = 0; i < entries.length(); i++) {
                           JSONObject obj = entries.optJSONObject(i);
@@ -896,18 +949,6 @@ jobs:
                           if (file == null || !file.exists() || file.isDirectory()) continue;
                           Uri contentUri = getContentUri(file);
                           uris.add(contentUri);
-
-                          String mime = "*/*";
-                          String name = file.getName();
-                          int dot = name.lastIndexOf('.');
-                          if (dot > 0 && dot < name.length() - 1) {
-                              String ext = name.substring(dot + 1).toLowerCase();
-                              String detected = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
-                              if (detected != null && !detected.isEmpty()) {
-                                  mime = detected;
-                              }
-                          }
-                          mimes.add(mime);
                       }
 
                       if (uris.isEmpty()) {
@@ -917,32 +958,15 @@ jobs:
                           return;
                       }
 
-                      String finalMime = "*/*";
-                      if (mimes.size() == 1) {
-                          finalMime = mimes.get(0);
-                      } else if (!mimes.isEmpty()) {
-                          String firstMajor = mimes.get(0).contains("/") ? mimes.get(0).split("/")[0] : "*";
-                          boolean allSameMajor = !"*".equals(firstMajor);
-                          for (String m : mimes) {
-                              if (!m.startsWith(firstMajor + "/")) {
-                                  allSameMajor = false;
-                                  break;
-                              }
-                          }
-                          if (allSameMajor) {
-                              finalMime = firstMajor + "/*";
-                          }
-                      }
-
                       Intent shareIntent;
                       if (uris.size() == 1) {
                           shareIntent = new Intent(Intent.ACTION_SEND);
-                          shareIntent.setType(finalMime);
+                          shareIntent.setType("*/*");
                           shareIntent.putExtra(Intent.EXTRA_STREAM, uris.get(0));
                           shareIntent.setClipData(ClipData.newRawUri("", uris.get(0)));
                       } else {
                           shareIntent = new Intent(Intent.ACTION_SEND_MULTIPLE);
-                          shareIntent.setType(finalMime);
+                          shareIntent.setType("*/*");
                           shareIntent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
                           ClipData clipData = ClipData.newRawUri("", uris.get(0));
                           for (int i = 1; i < uris.size(); i++) {
@@ -952,7 +976,7 @@ jobs:
                       }
                       shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
-                      Intent chooser = Intent.createChooser(shareIntent, title);
+                      Intent chooser = Intent.createChooser(shareIntent, (title != null && !title.isEmpty()) ? title : null);
                       chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                       if (getActivity() != null) {
                           getActivity().startActivity(chooser);
@@ -1127,19 +1151,48 @@ jobs:
           }
           `;
           fs.writeFileSync(mainActivityPath, mainActivityJava, 'utf8');
+
+          // 8. Adaptive icon XMLs so the device launcher applies the exact system icon mask shape
+          const launcherValuesDir = 'android/app/src/main/res/values';
+          fs.mkdirSync(launcherValuesDir, { recursive: true });
+          fs.writeFileSync(
+            path.join(launcherValuesDir, 'ic_launcher_background.xml'),
+            '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#F6F8FB</color>\n</resources>\n',
+            'utf8'
+          );
+
+          const anyDpiDir = 'android/app/src/main/res/mipmap-anydpi-v26';
+          fs.mkdirSync(anyDpiDir, { recursive: true });
+          const adaptiveIconXml =
+            '<?xml version="1.0" encoding="utf-8"?>\n' +
+            '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n' +
+            '    <background android:drawable="@color/ic_launcher_background"/>\n' +
+            '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n' +
+            '</adaptive-icon>\n';
+          fs.writeFileSync(path.join(anyDpiDir, 'ic_launcher.xml'), adaptiveIconXml, 'utf8');
+          fs.writeFileSync(path.join(anyDpiDir, 'ic_launcher_round.xml'), adaptiveIconXml, 'utf8');
           EOF
 
-          rm -rf android/app/src/main/res/mipmap-anydpi-v26
-          for pair in "mipmap-mdpi:48" "mipmap-hdpi:72" "mipmap-xhdpi:96" "mipmap-xxhdpi:144" "mipmap-xxxhdpi:192"; do
+          find android/app/src/main/res -name 'ic_launcher*.webp' -delete
+
+          for pair in "mipmap-mdpi:48:108" "mipmap-hdpi:72:162" "mipmap-xhdpi:96:216" "mipmap-xxhdpi:144:324" "mipmap-xxxhdpi:192:432"; do
             folder="${pair%%:*}"
-            size="${pair##*:}"
+            rest="${pair#*:}"
+            size="${rest%%:*}"
+            fg_size="${rest##*:}"
             mkdir -p "android/app/src/main/res/$folder"
             if [ -f public/app-icon.svg ] && command -v rsvg-convert >/dev/null 2>&1; then
               rsvg-convert -w "$size" -h "$size" public/app-icon.svg -o "android/app/src/main/res/$folder/ic_launcher.png"
               cp "android/app/src/main/res/$folder/ic_launcher.png" "android/app/src/main/res/$folder/ic_launcher_round.png"
+              if [ -f public/app-icon-foreground.svg ]; then
+                rsvg-convert -w "$fg_size" -h "$fg_size" public/app-icon-foreground.svg -o "android/app/src/main/res/$folder/ic_launcher_foreground.png"
+              else
+                rsvg-convert -w "$fg_size" -h "$fg_size" public/app-icon.svg -o "android/app/src/main/res/$folder/ic_launcher_foreground.png"
+              fi
             elif [ -f public/app-icon.jpg ] && command -v convert >/dev/null 2>&1; then
               convert public/app-icon.jpg -resize "${size}x${size}" "android/app/src/main/res/$folder/ic_launcher.png"
               convert public/app-icon.jpg -resize "${size}x${size}" "android/app/src/main/res/$folder/ic_launcher_round.png"
+              convert public/app-icon.jpg -resize "${fg_size}x${fg_size}" "android/app/src/main/res/$folder/ic_launcher_foreground.png"
             fi
           done
 

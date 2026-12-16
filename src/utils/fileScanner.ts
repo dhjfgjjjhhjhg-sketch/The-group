@@ -78,6 +78,7 @@ interface NativeFileActionsPlugin {
     uri?: string;
     destPath: string;
     destUri?: string;
+    entryPaths?: string[];
   }) => Promise<{
     extractedCount: number;
     destPath: string;
@@ -304,12 +305,24 @@ export function detectCategoriesForEntry(entry: FileEntry): BrowserSectionId[] {
 }
 
 export function getPreviewUrl(entry: FileEntry): { url: string; isObjectUrl: boolean } | null {
+  if (entry.isInsideZip) {
+    return null;
+  }
   if (entry.file) {
     return { url: URL.createObjectURL(entry.file), isObjectUrl: true };
   }
+  const cap = getCapacitor();
   if (entry.uri) {
-    const cap = (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
     const converted = cap?.convertFileSrc ? cap.convertFileSrc(entry.uri) : entry.uri;
+    return { url: converted, isObjectUrl: false };
+  }
+  if (entry.path && isNativeCapacitor() && !entry.taggedSections?.includes('sd')) {
+    const normalized = entry.path.startsWith('file://')
+      ? entry.path
+      : entry.path.startsWith('/')
+        ? `file://${entry.path}`
+        : `file:///storage/emulated/0/${entry.path.replace(/^\/+/, '')}`;
+    const converted = cap?.convertFileSrc ? cap.convertFileSrc(normalized) : normalized;
     return { url: converted, isObjectUrl: false };
   }
   return null;
@@ -361,6 +374,7 @@ async function scanCapacitorDirectory(
   }
 
   const nodes: FileEntry[] = [];
+  const subDirs: { item: CapacitorFileInfo; childRelPath: string }[] = [];
 
   for (const item of entries) {
     if (!item.name || item.name.startsWith('.')) continue;
@@ -368,28 +382,7 @@ async function scanCapacitorDirectory(
 
     if (item.type === 'directory') {
       if (depth === 0 && SKIP_DIRS.has(item.name.toLowerCase())) continue;
-
-      const children = await scanCapacitorDirectory(
-        fs,
-        directory,
-        childRelPath,
-        language,
-        sourceSection,
-        flatFiles,
-        depth + 1
-      );
-
-      nodes.push({
-        id: `folder::${sourceSection}::${childRelPath}`,
-        name: item.name,
-        kind: 'folder',
-        size: `${children.length}`,
-        modified: children[0]?.modified ?? '',
-        path: childRelPath,
-        uri: item.uri,
-        taggedSections: [sourceSection],
-        children,
-      });
+      subDirs.push({ item, childRelPath });
     } else {
       const rawTime = item.mtime ?? item.ctime;
       const parsedTime = rawTime !== undefined ? Number(rawTime) : NaN;
@@ -411,6 +404,35 @@ async function scanCapacitorDirectory(
       flatFiles.push(entry);
       nodes.push(entry);
     }
+  }
+
+  for (let i = 0; i < subDirs.length; i += 6) {
+    const batch = subDirs.slice(i, i + 6);
+    const dirNodes = await Promise.all(
+      batch.map(async ({ item, childRelPath }) => {
+        const children = await scanCapacitorDirectory(
+          fs,
+          directory,
+          childRelPath,
+          language,
+          sourceSection,
+          flatFiles,
+          depth + 1
+        );
+        return {
+          id: `folder::${sourceSection}::${childRelPath}`,
+          name: item.name,
+          kind: 'folder' as const,
+          size: `${children.length}`,
+          modified: children[0]?.modified ?? '',
+          path: childRelPath,
+          uri: item.uri,
+          taggedSections: [sourceSection],
+          children,
+        };
+      })
+    );
+    nodes.push(...dirNodes);
   }
 
   return nodes.sort((a, b) => {
@@ -585,23 +607,14 @@ async function scanAbsoluteSdDir(
   try {
     const res = await fs.readdir({ path: dirUri });
     const nodes: FileEntry[] = [];
+    const subDirs: { item: CapacitorFileInfo; itemUri: string; childPath: string }[] = [];
+
     for (const item of res.files ?? []) {
       if (!item.name || item.name.startsWith('.')) continue;
       const itemUri = item.uri || `${dirUri}/${item.name}`;
       const childPath = `${relPath}/${item.name}`;
       if (item.type === 'directory') {
-        const children = await scanAbsoluteSdDir(fs, itemUri, childPath, language, flatFiles, depth + 1);
-        nodes.push({
-          id: `folder::sd::${childPath}`,
-          name: item.name,
-          kind: 'folder',
-          size: `${children.length}`,
-          modified: children[0]?.modified ?? '',
-          path: childPath,
-          uri: itemUri,
-          taggedSections: ['sd'],
-          children,
-        });
+        subDirs.push({ item, itemUri, childPath });
       } else {
         const rawTime = item.mtime ?? item.ctime;
         const parsedTime = rawTime !== undefined ? Number(rawTime) : NaN;
@@ -624,6 +637,28 @@ async function scanAbsoluteSdDir(
         nodes.push(entry);
       }
     }
+
+    for (let i = 0; i < subDirs.length; i += 6) {
+      const batch = subDirs.slice(i, i + 6);
+      const dirNodes = await Promise.all(
+        batch.map(async ({ item, itemUri, childPath }) => {
+          const children = await scanAbsoluteSdDir(fs, itemUri, childPath, language, flatFiles, depth + 1);
+          return {
+            id: `folder::sd::${childPath}`,
+            name: item.name,
+            kind: 'folder' as const,
+            size: `${children.length}`,
+            modified: children[0]?.modified ?? '',
+            path: childPath,
+            uri: itemUri,
+            taggedSections: ['sd'] as BrowserSectionId[],
+            children,
+          };
+        })
+      );
+      nodes.push(...dirNodes);
+    }
+
     return nodes.sort((a, b) => {
       if (a.kind === 'folder' && b.kind !== 'folder') return -1;
       if (a.kind !== 'folder' && b.kind === 'folder') return 1;
@@ -782,16 +817,19 @@ export async function scanDeviceStorageAutomatically(language: LanguageOption): 
       // Continue and attempt directory read
     }
 
-    phoneTree = await scanCapacitorDirectory(
-      fs,
-      'EXTERNAL_STORAGE',
-      '',
-      language,
-      'phone',
-      flatFiles
-    );
-
-    sdTree = await scanExternalSdMounts(fs, language, flatFiles);
+    const [scannedPhone, scannedSd] = await Promise.all([
+      scanCapacitorDirectory(
+        fs,
+        'EXTERNAL_STORAGE',
+        '',
+        language,
+        'phone',
+        flatFiles
+      ),
+      scanExternalSdMounts(fs, language, flatFiles),
+    ]);
+    phoneTree = scannedPhone;
+    sdTree = scannedSd;
   } else if (navigator.storage && typeof navigator.storage.getDirectory === 'function') {
     try {
       const root = (await navigator.storage.getDirectory()) as unknown as OpfsDirHandle;
@@ -812,6 +850,58 @@ export async function scanDeviceStorageAutomatically(language: LanguageOption): 
   }
 
   return { flatFiles, phoneTree, sdTree };
+}
+
+const SCAN_CACHE_KEY = 'myfiles_cached_scan_v1';
+
+export interface CachedScanSnapshot {
+  flatFiles: FileEntry[];
+  phoneTree: FileEntry[];
+  sdTree: FileEntry[];
+  stats: DeviceStorageStats;
+}
+
+function stripFileObjects(nodes: FileEntry[]): FileEntry[] {
+  return nodes.map((node) => {
+    const { file: _file, children, ...rest } = node;
+    return {
+      ...rest,
+      ...(children ? { children: stripFileObjects(children) } : {}),
+    };
+  });
+}
+
+export function readCachedScanSnapshot(): CachedScanSnapshot | null {
+  try {
+    const raw = window.localStorage.getItem(SCAN_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedScanSnapshot>;
+    if (!Array.isArray(parsed.flatFiles) || !Array.isArray(parsed.phoneTree) || !Array.isArray(parsed.sdTree)) {
+      return null;
+    }
+    return {
+      flatFiles: parsed.flatFiles,
+      phoneTree: parsed.phoneTree,
+      sdTree: parsed.sdTree,
+      stats: parsed.stats ?? { phone: null, sd: null },
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveCachedScanSnapshot(snapshot: CachedScanSnapshot): void {
+  try {
+    const cleanSnapshot: CachedScanSnapshot = {
+      flatFiles: stripFileObjects(snapshot.flatFiles).slice(0, 3500),
+      phoneTree: stripFileObjects(snapshot.phoneTree),
+      sdTree: stripFileObjects(snapshot.sdTree),
+      stats: snapshot.stats,
+    };
+    window.localStorage.setItem(SCAN_CACHE_KEY, JSON.stringify(cleanSnapshot));
+  } catch {
+    // ignore quota or storage errors
+  }
 }
 
 export async function getDeviceStorageStats(): Promise<DeviceStorageStats> {
@@ -877,6 +967,10 @@ function buildZipTreeFromEntries(
       path: `${archiveEntry.path}/${key}`,
       children: [],
       isInsideZip: true,
+      zipArchivePath: archiveEntry.path,
+      zipArchiveUri: archiveEntry.uri,
+      zipArchiveFile: archiveEntry.file,
+      zipEntryPath: key,
     };
     folderMap.set(key, folderEntry);
     parentList.push(folderEntry);
@@ -907,6 +1001,10 @@ function buildZipTreeFromEntries(
         path: `${archiveEntry.path}/${cleaned}`,
         file: item.blobFile,
         isInsideZip: true,
+        zipArchivePath: archiveEntry.path,
+        zipArchiveUri: archiveEntry.uri,
+        zipArchiveFile: archiveEntry.file,
+        zipEntryPath: cleaned,
       });
     }
   }
@@ -1047,6 +1145,100 @@ export async function extractZipArchive(
           }
         }
         const fileName = cleanParts[cleanParts.length - 1];
+        if (cur.getFileHandle) {
+          const fh = await cur.getFileHandle(fileName, { create: true });
+          if (fh.createWritable) {
+            const writable = await fh.createWritable();
+            await writable.write(await zipObj.async('uint8array'));
+            await writable.close();
+            count += 1;
+          }
+        }
+      }
+    }
+    return { count };
+  }
+
+  throw new Error('Extraction is not supported in this browser context');
+}
+
+export async function extractZipEntriesToFolder(
+  entries: FileEntry[],
+  destDirPath: string,
+  destDirUri?: string
+): Promise<{ count: number }> {
+  const valid = entries.filter((e) => e.isInsideZip && e.zipEntryPath);
+  if (valid.length === 0) {
+    return { count: 0 };
+  }
+
+  const archivePath = valid[0].zipArchivePath ?? '';
+  const archiveUri = valid[0].zipArchiveUri;
+  const archiveFile = valid[0].zipArchiveFile;
+  const entryPaths = Array.from(new Set(valid.map((e) => e.zipEntryPath!)));
+
+  if (isNativeCapacitor()) {
+    const res = await callNativeAction<{ extractedCount: number }>('extractZip', {
+      path: archivePath,
+      uri: archiveUri,
+      destPath: destDirPath,
+      destUri: destDirUri,
+      entryPaths,
+    });
+    if (res) {
+      return { count: Number(res.extractedCount ?? 0) };
+    }
+  }
+
+  if (archiveFile && navigator.storage?.getDirectory) {
+    const zip = await JSZip.loadAsync(await archiveFile.arrayBuffer());
+    const root = (await navigator.storage.getDirectory()) as unknown as OpfsDirHandle;
+    const baseParts = destDirPath.split('/').filter(Boolean);
+    let baseDir = root;
+    for (const part of baseParts) {
+      if (baseDir.getDirectoryHandle) {
+        baseDir = await baseDir.getDirectoryHandle(part, { create: true });
+      }
+    }
+
+    let count = 0;
+    for (const [name, zipObj] of Object.entries(zip.files)) {
+      const cleanEntry = name.replace(/^\/+|\/+$/g, '');
+      if (!cleanEntry) continue;
+
+      let matchedOut: string | null = null;
+      for (const sel of entryPaths) {
+        const cleanedSel = sel.replace(/^\/+|\/+$/g, '');
+        const slashIdx = cleanedSel.lastIndexOf('/');
+        const baseName = slashIdx >= 0 ? cleanedSel.slice(slashIdx + 1) : cleanedSel;
+        if (cleanEntry === cleanedSel) {
+          matchedOut = baseName;
+          break;
+        } else if (cleanEntry.startsWith(`${cleanedSel}/`)) {
+          matchedOut = `${baseName}/${cleanEntry.slice(cleanedSel.length + 1)}`;
+          break;
+        }
+      }
+      if (!matchedOut) continue;
+
+      const outParts = matchedOut.split('/').filter(Boolean);
+      if (outParts.length === 0) continue;
+
+      if (zipObj.dir) {
+        let cur = baseDir;
+        for (const p of outParts) {
+          if (cur.getDirectoryHandle) {
+            cur = await cur.getDirectoryHandle(p, { create: true });
+          }
+        }
+      } else {
+        let cur = baseDir;
+        for (const p of outParts.slice(0, -1)) {
+          if (cur.getDirectoryHandle) {
+            cur = await cur.getDirectoryHandle(p, { create: true });
+          }
+        }
+        const fileName = outParts[outParts.length - 1];
         if (cur.getFileHandle) {
           const fh = await cur.getFileHandle(fileName, { create: true });
           if (fh.createWritable) {

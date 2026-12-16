@@ -16,6 +16,12 @@
       "purpose": "any"
     },
     {
+      "src": "/app-icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    },
+    {
       "src": "/app-icon.jpg",
       "sizes": "512x512",
       "type": "image/jpeg",
