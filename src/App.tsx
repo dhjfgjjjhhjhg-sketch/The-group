@@ -8,6 +8,7 @@ import { SideMenu } from './components/SideMenu';
 import { SplashScreen } from './components/SplashScreen';
 import { TopBar } from './components/TopBar';
 import {
+  AccentColorOption,
   BrowserSectionId,
   CategoryId,
   FileEntry,
@@ -69,6 +70,25 @@ function readStoredTheme(): ThemeOption {
     // ignore storage access issues
   }
   return 'light';
+}
+
+function readStoredAccentColor(): AccentColorOption {
+  try {
+    const saved = window.localStorage.getItem('myfiles_accent_color');
+    if (
+      saved === 'blue' ||
+      saved === 'green' ||
+      saved === 'purple' ||
+      saved === 'white' ||
+      saved === 'black' ||
+      saved === 'yellow'
+    ) {
+      return saved;
+    }
+  } catch {
+    // ignore storage access issues
+  }
+  return 'blue';
 }
 
 function readStoredLanguage(): LanguageOption {
@@ -206,6 +226,7 @@ export default function App() {
   const [splashFading, setSplashFading] = useState(false);
   const [fontSize, setFontSize] = useState<FontSizeOption>(readStoredFontSize);
   const [theme, setTheme] = useState<ThemeOption>(readStoredTheme);
+  const [accentColor, setAccentColor] = useState<AccentColorOption>(readStoredAccentColor);
   const [language, setLanguage] = useState<LanguageOption>(readStoredLanguage);
   const [hiddenCategoryIds, setHiddenCategoryIds] = useState<CategoryId[]>(
     readStoredHiddenCategories
@@ -466,6 +487,15 @@ export default function App() {
       // ignore storage access issues
     }
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-accent', accentColor);
+    try {
+      window.localStorage.setItem('myfiles_accent_color', accentColor);
+    } catch {
+      // ignore storage access issues
+    }
+  }, [accentColor]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -1263,9 +1293,11 @@ export default function App() {
             t={t}
             fontSize={fontSize}
             theme={theme}
+            accentColor={accentColor}
             language={language}
             onChangeFontSize={setFontSize}
             onChangeTheme={setTheme}
+            onChangeAccentColor={setAccentColor}
             onChangeLanguage={setLanguage}
           />
         ) : (

@@ -15,6 +15,7 @@ export type SectionId = 'home' | 'settings' | BrowserSectionId;
 export type LayoutMode = 'grid' | 'list';
 export type FontSizeOption = 'small' | 'medium' | 'large';
 export type ThemeOption = 'light' | 'dark';
+export type AccentColorOption = 'blue' | 'green' | 'purple' | 'white' | 'black' | 'yellow';
 export type LanguageOption = 'he' | 'ar' | 'ru' | 'en';
 export type FileKind = 'folder' | 'apk' | 'pdf' | 'image' | 'audio' | 'video' | 'archive' | 'doc';
 

@@ -36,6 +36,14 @@ export interface Translations {
   appThemeAria: string;
   light: string;
   dark: string;
+  themeColor: string;
+  themeColorAria: string;
+  colorBlue: string;
+  colorGreen: string;
+  colorPurple: string;
+  colorWhite: string;
+  colorBlack: string;
+  colorYellow: string;
   language: string;
   languageAria: string;
   pickFolder: string;
@@ -187,6 +195,14 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     appThemeAria: 'בחירת עיצוב האפליקציה',
     light: 'בהיר',
     dark: 'כהה',
+    themeColor: 'צבע עיצוב',
+    themeColorAria: 'בחר צבע עיצוב',
+    colorBlue: 'כחול (הנוכחי)',
+    colorGreen: 'ירוק',
+    colorPurple: 'סגול',
+    colorWhite: 'לבן',
+    colorBlack: 'שחור',
+    colorYellow: 'צהוב',
     language: 'שפה',
     languageAria: 'בחירת שפה',
     pickFolder: 'בחר תיקייה מהמכשיר',
@@ -329,6 +345,14 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     appThemeAria: 'اختيار مظهر التطبيق',
     light: 'فاتح',
     dark: 'داكن',
+    themeColor: 'لون المظهر',
+    themeColorAria: 'اختر لون المظهر',
+    colorBlue: 'أزرق (الحالي)',
+    colorGreen: 'أخضر',
+    colorPurple: 'بنفسجي',
+    colorWhite: 'أبيض',
+    colorBlack: 'أسود',
+    colorYellow: 'أصفر',
     language: 'اللغة',
     languageAria: 'اختيار اللغة',
     pickFolder: 'اختر مجلدًا من الجهاز',
@@ -477,6 +501,14 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     appThemeAria: 'Выбор оформления',
     light: 'Светлая',
     dark: 'Тёмная',
+    themeColor: 'Цвет оформления',
+    themeColorAria: 'Выбор цвета оформления',
+    colorBlue: 'Синий (текущий)',
+    colorGreen: 'Зеленый',
+    colorPurple: 'Фиолетовый',
+    colorWhite: 'Белый',
+    colorBlack: 'Черный',
+    colorYellow: 'Желтый',
     language: 'Язык',
     languageAria: 'Выбор языка',
     pickFolder: 'Выбрать папку на устройстве',
@@ -619,6 +651,14 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     appThemeAria: 'Select app theme',
     light: 'Light',
     dark: 'Dark',
+    themeColor: 'Theme color',
+    themeColorAria: 'Select theme color',
+    colorBlue: 'Blue (current)',
+    colorGreen: 'Green',
+    colorPurple: 'Purple',
+    colorWhite: 'White',
+    colorBlack: 'Black',
+    colorYellow: 'Yellow',
     language: 'Language',
     languageAria: 'Select language',
     pickFolder: 'Choose device folder',

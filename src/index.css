@@ -3,6 +3,85 @@
 @tailwind utilities;
 
 @layer base {
+  :root,
+  html[data-accent="blue"] {
+    --app-accent: #2563eb;
+    --app-accent-hover: #1d4ed8;
+    --app-accent-text: #ffffff;
+    --app-accent-border: #2563eb;
+    --app-accent-light: rgba(37, 99, 235, 0.12);
+    --app-accent-ring: rgba(37, 99, 235, 0.45);
+  }
+
+  html[data-accent="green"] {
+    --app-accent: #059669;
+    --app-accent-hover: #047857;
+    --app-accent-text: #ffffff;
+    --app-accent-border: #059669;
+    --app-accent-light: rgba(5, 150, 105, 0.12);
+    --app-accent-ring: rgba(5, 150, 105, 0.45);
+  }
+
+  html[data-accent="purple"] {
+    --app-accent: #7c3aed;
+    --app-accent-hover: #6d28d9;
+    --app-accent-text: #ffffff;
+    --app-accent-border: #7c3aed;
+    --app-accent-light: rgba(124, 58, 237, 0.12);
+    --app-accent-ring: rgba(124, 58, 237, 0.45);
+  }
+
+  html[data-accent="white"] {
+    --app-accent: #ffffff;
+    --app-accent-hover: #f1f5f9;
+    --app-accent-text: #0f172a;
+    --app-accent-border: #94a3b8;
+    --app-accent-light: rgba(148, 163, 184, 0.15);
+    --app-accent-ring: rgba(148, 163, 184, 0.5);
+  }
+  html.dark[data-accent="white"] {
+    --app-accent: #ffffff;
+    --app-accent-hover: #f1f5f9;
+    --app-accent-text: #0f172a;
+    --app-accent-border: #ffffff;
+    --app-accent-light: rgba(255, 255, 255, 0.2);
+    --app-accent-ring: rgba(255, 255, 255, 0.6);
+  }
+
+  html[data-accent="black"] {
+    --app-accent: #0f172a;
+    --app-accent-hover: #1e293b;
+    --app-accent-text: #ffffff;
+    --app-accent-border: #0f172a;
+    --app-accent-light: rgba(15, 23, 42, 0.12);
+    --app-accent-ring: rgba(15, 23, 42, 0.45);
+  }
+  html.dark[data-accent="black"] {
+    --app-accent: #000000;
+    --app-accent-hover: #18181b;
+    --app-accent-text: #f8fafc;
+    --app-accent-border: #52525b;
+    --app-accent-light: rgba(255, 255, 255, 0.1);
+    --app-accent-ring: rgba(255, 255, 255, 0.35);
+  }
+
+  html[data-accent="yellow"] {
+    --app-accent: #eab308;
+    --app-accent-hover: #ca8a04;
+    --app-accent-text: #0f172a;
+    --app-accent-border: #ca8a04;
+    --app-accent-light: rgba(234, 179, 8, 0.16);
+    --app-accent-ring: rgba(234, 179, 8, 0.5);
+  }
+  html.dark[data-accent="yellow"] {
+    --app-accent: #facc15;
+    --app-accent-hover: #eab308;
+    --app-accent-text: #0f172a;
+    --app-accent-border: #facc15;
+    --app-accent-light: rgba(250, 204, 21, 0.2);
+    --app-accent-ring: rgba(250, 204, 21, 0.5);
+  }
+
   html {
     font-family: "Heebo", system-ui, -apple-system, sans-serif;
     background-color: #ffffff;
@@ -65,10 +144,27 @@
     transform: scale(0.95);
   }
 
+  /* Completely eliminate jump, bounce and shrinking for stable buttons */
+  button[data-no-press="true"]:active,
+  button[data-no-press="true"].is-pressed,
   button[data-home-tile="true"]:active,
   button[data-home-tile="true"].is-pressed,
   button[data-browser-item="true"]:active,
-  button[data-browser-item="true"].is-pressed {
+  button[data-browser-item="true"].is-pressed,
+  aside button:active,
+  aside button.is-pressed,
+  section.settings-section button:active,
+  section.settings-section button.is-pressed,
+  section[aria-label*="הגדרות"] button:active,
+  section[aria-label*="הגדרות"] button.is-pressed,
+  section[aria-label*="Settings"] button:active,
+  section[aria-label*="Settings"] button.is-pressed,
+  section[aria-label*="إعدادات"] button:active,
+  section[aria-label*="إعدادات"] button.is-pressed,
+  section[aria-label*="Настройки"] button:active,
+  section[aria-label*="Настройки"] button.is-pressed,
+  [role="dialog"] button:active,
+  [role="dialog"] button.is-pressed {
     transform: none !important;
   }
 
@@ -92,16 +188,16 @@
   .icon-btn.is-pressed,
   [role="menuitem"]:not([data-accent-menu="true"]):active,
   [role="menuitem"]:not([data-accent-menu="true"]).is-pressed {
-    background-color: rgba(37, 99, 235, 0.14);
-    color: #1d4ed8;
+    background-color: var(--app-accent-light, rgba(37, 99, 235, 0.14));
+    color: var(--app-accent, #1d4ed8);
   }
 
   html.dark .icon-btn:active,
   html.dark .icon-btn.is-pressed,
   html.dark [role="menuitem"]:not([data-accent-menu="true"]):active,
   html.dark [role="menuitem"]:not([data-accent-menu="true"]).is-pressed {
-    background-color: rgba(59, 130, 246, 0.24);
-    color: #60a5fa;
+    background-color: var(--app-accent-light, rgba(59, 130, 246, 0.24));
+    color: var(--app-accent, #60a5fa);
   }
 
   .btn-ripple {
@@ -114,7 +210,7 @@
   }
 
   [role="menuitem"]:not([data-accent-menu="true"]) .btn-ripple {
-    background-color: rgba(37, 99, 235, 0.24);
+    background-color: var(--app-accent-light, rgba(37, 99, 235, 0.24));
   }
 
   html.dark .btn-ripple {
@@ -122,7 +218,7 @@
   }
 
   html.dark [role="menuitem"]:not([data-accent-menu="true"]) .btn-ripple {
-    background-color: rgba(96, 165, 250, 0.28);
+    background-color: var(--app-accent-light, rgba(96, 165, 250, 0.28));
   }
 
   .drawer-open {
@@ -136,6 +232,49 @@
   .drawer-closed-ltr {
     transform: translate3d(100%, 0, 0);
   }
+}
+
+/* Dynamic Accent bindings */
+html[data-accent] .bg-blue-600:not([data-fixed-color="true"]) {
+  background-color: var(--app-accent) !important;
+  color: var(--app-accent-text) !important;
+}
+
+html[data-accent] .border-blue-600:not([data-fixed-color="true"]) {
+  border-color: var(--app-accent-border) !important;
+}
+
+html[data-accent] .text-blue-600:not([data-fixed-color="true"]) {
+  color: var(--app-accent) !important;
+}
+
+html.dark[data-accent] .text-blue-400:not([data-fixed-color="true"]) {
+  color: var(--app-accent) !important;
+}
+
+html[data-accent] .ring-blue-500:not([data-fixed-color="true"]) {
+  --tw-ring-color: var(--app-accent) !important;
+}
+
+html[data-accent] .ring-blue-500\/50:not([data-fixed-color="true"]) {
+  --tw-ring-color: var(--app-accent-ring) !important;
+}
+
+html[data-accent] .border-blue-500:not([data-fixed-color="true"]) {
+  border-color: var(--app-accent-border) !important;
+}
+
+html[data-accent] .hover\:bg-blue-700:hover:not([data-fixed-color="true"]) {
+  background-color: var(--app-accent-hover) !important;
+}
+
+html[data-accent] .active\:bg-blue-700:active:not([data-fixed-color="true"]) {
+  background-color: var(--app-accent-hover) !important;
+}
+
+html[data-accent] .bg-blue-500:not([data-fixed-color="true"]) {
+  background-color: var(--app-accent) !important;
+  color: var(--app-accent-text) !important;
 }
 
 @keyframes btn-ripple-expand {

@@ -737,6 +737,18 @@ function getDemoStarterFiles(language: LanguageOption): { flatFiles: FileEntry[]
       path: 'Download/Candy_Adventure_Installer.apk',
       taggedSections: ['phone', 'downloads', 'apps'],
     },
+    {
+      id: 'demo::dcim::photo_1.jpg',
+      name: 'תמונה_1.jpg',
+      kind: 'image',
+      size: '2.8 MB',
+      sizeBytes: 2936012,
+      modified: formatDate(mtime - 3600000, language),
+      lastModifiedMs: mtime - 3600000,
+      path: 'DCIM/Camera/IMG_20261215.jpg',
+      uri: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80',
+      taggedSections: ['phone', 'gallery'],
+    },
   ];
 
   const files = rawList.filter((f) => !deleted.has(f.path));
@@ -830,7 +842,7 @@ export async function scanDeviceStorageAutomatically(language: LanguageOption): 
   return { flatFiles, phoneTree, sdTree };
 }
 
-const SCAN_CACHE_KEY = 'myfiles_cached_scan_v3';
+const SCAN_CACHE_KEY = 'myfiles_cached_scan_v4';
 
 export interface CachedScanSnapshot {
   flatFiles: FileEntry[];

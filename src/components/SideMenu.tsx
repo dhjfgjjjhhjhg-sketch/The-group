@@ -578,6 +578,7 @@ export function SideMenu({
             {isManagingFolders && (
               <button
                 type="button"
+                data-no-press="true"
                 data-no-drawer-drag="true"
                 onClick={onResetCategories}
                 aria-label={t.resetDefault}
@@ -589,6 +590,7 @@ export function SideMenu({
 
             <button
               type="button"
+              data-no-press="true"
               data-no-drawer-drag="true"
               onClick={() => setIsManagingFolders((prev) => !prev)}
               aria-label={isManagingFolders ? t.done : t.editFolders}
@@ -644,6 +646,7 @@ export function SideMenu({
 
                       <button
                         type="button"
+                        data-no-press="true"
                         onClick={() => moveVisibleCategory(index, -1)}
                         disabled={index === 0}
                         aria-label={t.moveUp}
@@ -654,6 +657,7 @@ export function SideMenu({
 
                       <button
                         type="button"
+                        data-no-press="true"
                         onClick={() => moveVisibleCategory(index, 1)}
                         disabled={index === visibleCategories.length - 1}
                         aria-label={t.moveDown}
@@ -664,6 +668,7 @@ export function SideMenu({
 
                       <button
                         type="button"
+                        data-no-press="true"
                         onClick={() => onHideCategory(category.id)}
                         aria-label={t.removeCategory(categoryTitle)}
                         className="w-7 h-7 rounded-lg bg-rose-600 text-white flex items-center justify-center hover:bg-rose-700 shrink-0 cursor-pointer focus:outline-none"
@@ -687,6 +692,7 @@ export function SideMenu({
                         <button
                           key={category.id}
                           type="button"
+                          data-no-press="true"
                           onClick={() => onRestoreCategory(category.id)}
                           aria-label={t.restoreCategory(categoryTitle)}
                           className={`w-full min-h-[44px] px-4 py-2.5 rounded-none border-x-0 border-t-0 border-b ${category.accentBg} ${category.accentBorder} opacity-85 hover:opacity-100 flex items-center justify-between text-left dir-rtl:text-right transition-opacity cursor-pointer focus:outline-none`}
@@ -712,6 +718,7 @@ export function SideMenu({
                   <button
                     key={category.id}
                     type="button"
+                    data-no-press="true"
                     onClick={() => handleNavigate(category.id)}
                     className={`w-full min-h-[46px] px-4 py-3 rounded-none border-x-0 border-t-0 border-b flex items-center text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
                       isActive
@@ -729,17 +736,14 @@ export function SideMenu({
           )}
         </nav>
 
-        <div className="shrink-0 px-0 pt-2.5 pb-[calc(0.25rem+env(safe-area-inset-bottom))] border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
-          <div className="px-4 mb-2">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              {t.storageLocations}
-            </p>
-          </div>
 
+
+        <div className="shrink-0 px-0 pt-0 pb-[calc(0.25rem+env(safe-area-inset-bottom))] border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
           <button
             type="button"
+            data-no-press="true"
             onClick={() => handleNavigate('phone')}
-            className={`w-full min-h-[44px] px-4 py-2.5 rounded-none border-x-0 border-t border-b flex flex-col text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
+            className={`w-full min-h-[44px] px-4 py-2.5 rounded-none border-x-0 border-t-0 border-b flex flex-col text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
               activeSection === 'phone'
                 ? 'bg-blue-50/70 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-slate-900 dark:text-slate-100'
                 : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
@@ -774,6 +778,7 @@ export function SideMenu({
 
           <button
             type="button"
+            data-no-press="true"
             onClick={() => handleNavigate('sd')}
             className={`w-full min-h-[44px] px-4 py-2.5 rounded-none border-x-0 border-t-0 border-b flex flex-col text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
               activeSection === 'sd'
