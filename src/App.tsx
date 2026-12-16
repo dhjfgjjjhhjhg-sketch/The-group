@@ -739,10 +739,13 @@ export default function App() {
     const allEntries = Array.from(allEntriesMap.values());
 
     for (const entry of allEntries) {
+      if (entry.name.toLowerCase().includes('סורק')) continue;
       const categories = detectCategoriesForEntry(entry);
       for (const cat of categories) {
         if (cat !== 'phone' && cat !== 'sd' && cat !== 'liked' && cat !== 'saved' && cat !== 'recent') {
-          // Do not display root storage folder heads (e.g. "Download") inside their own category view
+          if (cat === 'gallery' && entry.kind !== 'image' && entry.kind !== 'video') {
+            continue;
+          }
           const isCategoryRootFolder =
             entry.kind === 'folder' &&
             (entry.path.toLowerCase() === 'download' ||

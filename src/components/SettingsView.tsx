@@ -124,10 +124,6 @@ export function SettingsView({
         </div>
       </div>
 
-      <div
-        aria-hidden="true"
-        className="shrink-0 w-full h-16 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pb-[env(safe-area-inset-bottom)]"
-      />
     </section>
   );
 }

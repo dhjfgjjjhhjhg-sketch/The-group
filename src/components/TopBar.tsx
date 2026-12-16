@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpDown, Check, Menu, MoreVertical, Pencil, ScanSearch, Search, Settings, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpDown, Check, Menu, MoreVertical, Pencil, Search, Settings, X } from 'lucide-react';
 import { SectionId } from '../data/filesData';
 import { Translations } from '../i18n/translations';
 
@@ -328,7 +328,7 @@ export function TopBar({
                 className="w-full min-h-[44px] px-4 rounded-none flex items-center text-left dir-rtl:text-right text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer focus:outline-none"
               >
                 <div className="relative w-4 h-4 shrink-0 text-slate-500 dark:text-slate-400 mr-3.5 dir-rtl:mr-0 dir-rtl:ml-3.5 flex items-center justify-center">
-                  <ScanSearch className="w-4 h-4" aria-hidden="true" />
+                  <Search className="w-4 h-4" aria-hidden="true" />
                   {hasCleanableAlert && (
                     <span
                       aria-hidden="true"

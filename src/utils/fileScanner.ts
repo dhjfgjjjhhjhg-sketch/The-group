@@ -352,7 +352,7 @@ async function callNativeAction<T>(
   return null;
 }
 
-const SKIP_DIRS = new Set(['android', '.thumbnails', '.trash', '.trashed']);
+const SKIP_DIRS = new Set(['android', '.thumbnails', '.trash', '.trashed', 'סורק', 'scanner', 'scan']);
 
 async function scanCapacitorDirectory(
   fs: CapacitorFilesystemPlugin,
