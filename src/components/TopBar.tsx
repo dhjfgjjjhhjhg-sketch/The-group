@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpDown, Check, Menu, MoreVertical, Pencil, ScanSearch, Search, Settings, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpDown, Check, FileArchive, Menu, MoreVertical, Pencil, ScanSearch, Search, Settings, X } from 'lucide-react';
 import { SectionId } from '../data/filesData';
 import { Translations } from '../i18n/translations';
 
