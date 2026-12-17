@@ -113,7 +113,7 @@ function EmptySectionIcon({
     case 'recordings':
       return <Mic className="w-12 h-12 text-rose-600/80" strokeWidth={1.75} aria-hidden="true" />;
     case 'gallery':
-      return <ImageIcon className="w-12 h-12 text-emerald-600/80" strokeWidth={1.75} aria-hidden="true" />;
+      return <ImageIcon className="w-12 h-12 text-orange-600/80" strokeWidth={1.75} aria-hidden="true" />;
     case 'documents':
       return <FileText className="w-12 h-12 text-indigo-600/80" strokeWidth={1.75} aria-hidden="true" />;
     case 'liked':
@@ -150,7 +150,7 @@ function FileTypeIcon({
     case 'doc':
       return <FileText className={`${className} text-blue-600`} aria-hidden="true" />;
     case 'image':
-      return <ImageIcon className={`${className} text-emerald-600`} aria-hidden="true" />;
+      return <ImageIcon className={`${className} text-orange-600`} aria-hidden="true" />;
     case 'audio':
       return <Music className={`${className} text-violet-600`} aria-hidden="true" />;
     case 'video':
@@ -212,7 +212,7 @@ function getKindBg(kind: FileKind): string {
     case 'doc':
       return 'bg-blue-50 dark:bg-blue-950/50';
     case 'image':
-      return 'bg-emerald-50 dark:bg-emerald-950/50';
+      return 'bg-orange-50 dark:bg-orange-950/50';
     case 'audio':
       return 'bg-violet-50 dark:bg-violet-950/50';
     case 'video':
@@ -397,7 +397,7 @@ export function FilesBrowserView({
       if (entry.kind !== 'folder' && !entry.isInsideZip) {
         onTouchFile?.(entry);
       }
-    }, 420);
+    }, 480);
   };
 
   const handleItemPointerMove = (event: React.PointerEvent) => {
@@ -406,9 +406,23 @@ export function FilesBrowserView({
       event.clientX - pointerStartRef.current.x,
       event.clientY - pointerStartRef.current.y
     );
-    if (dist > 12) {
+    if (dist > 10) {
       cancelLongPressTimer();
     }
+  };
+
+  const handleItemPointerUp = () => {
+    cancelLongPressTimer();
+    if (didLongPressRef.current) {
+      window.setTimeout(() => {
+        didLongPressRef.current = false;
+      }, 100);
+    }
+  };
+
+  const handleItemPointerCancel = () => {
+    cancelLongPressTimer();
+    didLongPressRef.current = false;
   };
 
   const handleItemClick = async (entry: FileEntry) => {
@@ -417,16 +431,46 @@ export function FilesBrowserView({
       return;
     }
 
+    if (selectedItems.length > 0) {
+      setSelectedItems((prev) =>
+        prev.some((i) => i.id === entry.id)
+          ? prev.filter((i) => i.id !== entry.id)
+          : [...prev, entry]
+      );
+      return;
+    }
+
     if (entry.kind === 'folder') {
       onOpenFolder(entry);
       return;
     }
 
-    setSelectedItems((prev) =>
-      prev.some((i) => i.id === entry.id)
-        ? prev.filter((i) => i.id !== entry.id)
-        : [...prev, entry]
-    );
+    if (isZipFileName(entry.name) && !entry.isInsideZip) {
+      await onOpenZip(entry);
+      return;
+    }
+
+    if (entry.kind === 'apk' && !entry.isInsideZip) {
+      await onTapApk(entry);
+      return;
+    }
+
+    if (entry.kind === 'audio' && !entry.isInsideZip) {
+      await onTapAudio(entry);
+      return;
+    }
+
+    if (entry.kind === 'image' && !entry.isInsideZip) {
+      await onOpenWithApp(entry);
+      return;
+    }
+
+    if (isDocumentEntry(entry, activeSection)) {
+      await onOpenWithApp(entry);
+      return;
+    }
+
+    onSelectFile(entry);
   };
 
   const handleConfirmNewFolder = async (e: React.FormEvent) => {
@@ -702,65 +746,92 @@ export function FilesBrowserView({
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-1.5 sm:gap-2.5 w-full">
           {visibleItems.map((entry) => {
             const isSelected = selectedIdSet.has(entry.id);
-            const isFolder = entry.kind === 'folder';
+            const isImage = entry.kind === 'image';
             return (
-              <div key={entry.id} className="relative w-full pb-[100%]">
+              <div key={entry.id} className="relative w-full h-0 pb-[100%]">
                 <button
                   type="button"
                   data-no-press="true"
                   data-browser-item="true"
                   onPointerDown={(e) => handleItemPointerDown(e, entry)}
                   onPointerMove={handleItemPointerMove}
-                  onPointerUp={cancelLongPressTimer}
-                  onPointerCancel={cancelLongPressTimer}
+                  onPointerUp={handleItemPointerUp}
+                  onPointerCancel={handleItemPointerCancel}
+                  onPointerLeave={cancelLongPressTimer}
                   onContextMenu={(e) => e.preventDefault()}
                   onClick={() => handleItemClick(entry)}
-                  className={`select-none absolute inset-0 w-full h-full p-2 sm:p-2.5 rounded-lg text-left dir-rtl:text-right flex flex-col gap-1.5 cursor-pointer focus:outline-none bg-white dark:bg-slate-900 border transition-colors ${
+                  className={`select-none absolute inset-0 w-full h-full min-w-0 rounded-xl text-left dir-rtl:text-right flex flex-col cursor-pointer focus:outline-none border overflow-hidden transition-colors ${
+                    isImage ? 'p-0' : 'p-2 sm:p-2.5 justify-between gap-1'
+                  } ${getKindBg(entry.kind)} ${
                     isSelected
-                      ? 'border-blue-600 dark:border-blue-500 ring-2 ring-blue-500/50 bg-blue-50/25 dark:bg-blue-950/25 shadow-sm'
+                      ? 'border-blue-600 dark:border-blue-500 ring-2 ring-blue-500/50 shadow-sm'
                       : 'border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
                 >
                   <div
-                    className={`relative flex-1 w-full min-h-0 rounded-md ${getKindBg(entry.kind)} flex items-center justify-center overflow-hidden`}
+                    className={`relative flex-1 w-full min-h-0 flex items-center justify-center overflow-hidden ${
+                      isImage ? 'pb-5' : ''
+                    }`}
                   >
                     <FileTypeIcon
                       kind={entry.kind}
                       className="w-10 h-10 sm:w-12 sm:h-12"
                       apkClassName="w-12 h-9 sm:w-14 sm:h-10"
                     />
-                    {entry.kind === 'image' && <FileThumbnail entry={entry} />}
-                    {isSelected && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute top-1.5 right-1.5 dir-rtl:right-auto dir-rtl:left-1.5 z-10 w-5 h-5 rounded-full bg-blue-600 text-white border-2 border-white dark:border-slate-900 flex items-center justify-center shadow-sm"
-                      >
-                        <Check className="w-3 h-3" strokeWidth={3} />
-                      </span>
-                    )}
                   </div>
 
-                  <div className="min-w-0 w-full">
-                    <div
-                      className="text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 truncate"
-                      title={entry.name}
+                  {isImage && <FileThumbnail entry={entry} />}
+
+                  {isSelected && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1.5 right-1.5 dir-rtl:right-auto dir-rtl:left-1.5 z-20 w-5 h-5 rounded-full bg-blue-600 text-white border-2 border-white dark:border-slate-900 flex items-center justify-center shadow-sm"
                     >
-                      {entry.name}
+                      <Check className="w-3 h-3" strokeWidth={3} />
+                    </span>
+                  )}
+
+                  {isImage ? (
+                    <div className="absolute inset-x-0 bottom-0 z-10 px-2 pb-1.5 pt-5 bg-gradient-to-t from-black/80 via-black/45 to-transparent pointer-events-none">
+                      <div
+                        className="text-xs sm:text-sm leading-tight font-medium text-white truncate drop-shadow-sm"
+                        title={entry.name}
+                      >
+                        {entry.name}
+                      </div>
+                      <div className="w-full min-w-0 text-[0.6875rem] sm:text-xs leading-tight text-white/85 tabular-nums mt-0.5 flex items-center gap-1 drop-shadow-sm">
+                        <span className="shrink-0">{entry.size}</span>
+                        {entry.modified && (
+                          <>
+                            <span aria-hidden="true" className="shrink-0">·</span>
+                            <span className="truncate min-w-0">{entry.modified}</span>
+                          </>
+                        )}
+                      </div>
                     </div>
-                    <div className="w-full min-w-0 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 flex items-center gap-1">
-                      <span className="shrink-0">
-                        {entry.kind === 'folder'
-                          ? t.formatItemsCount(entry.children?.length ?? 0)
-                          : entry.size}
-                      </span>
-                      {entry.modified && (
-                        <>
-                          <span aria-hidden="true" className="shrink-0">·</span>
-                          <span className="truncate min-w-0">{entry.modified}</span>
-                        </>
-                      )}
+                  ) : (
+                    <div className="min-w-0 w-full shrink-0">
+                      <div
+                        className="text-xs sm:text-sm leading-tight font-medium text-slate-900 dark:text-slate-100 truncate"
+                        title={entry.name}
+                      >
+                        {entry.name}
+                      </div>
+                      <div className="w-full min-w-0 text-[0.6875rem] sm:text-xs leading-tight text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 flex items-center gap-1">
+                        <span className="shrink-0">
+                          {entry.kind === 'folder'
+                            ? t.formatItemsCount(entry.children?.length ?? 0)
+                            : entry.size}
+                        </span>
+                        {entry.modified && (
+                          <>
+                            <span aria-hidden="true" className="shrink-0">·</span>
+                            <span className="truncate min-w-0">{entry.modified}</span>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </button>
               </div>
             );
@@ -779,8 +850,9 @@ export function FilesBrowserView({
                 data-browser-item="true"
                 onPointerDown={(e) => handleItemPointerDown(e, entry)}
                 onPointerMove={handleItemPointerMove}
-                onPointerUp={cancelLongPressTimer}
-                onPointerCancel={cancelLongPressTimer}
+                onPointerUp={handleItemPointerUp}
+                onPointerCancel={handleItemPointerCancel}
+                onPointerLeave={cancelLongPressTimer}
                 onContextMenu={(e) => e.preventDefault()}
                 onClick={() => handleItemClick(entry)}
                 className={`select-none w-full min-h-[64px] px-4 py-3 flex items-center justify-between gap-3 text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
@@ -859,7 +931,7 @@ export function FilesBrowserView({
               } ${isInsideZipView ? 'opacity-40 cursor-not-allowed' : ''}`}
             >
               <FolderPlus className="w-[18px] h-[18px] shrink-0 mb-1" aria-hidden="true" />
-              <span className="text-[10.5px] sm:text-[11px] font-medium leading-none truncate max-w-full">
+              <span className="text-[0.65625rem] sm:text-[0.6875rem] font-medium leading-none truncate max-w-full">
                 {t.newFolderTitle}
               </span>
             </button>
@@ -878,8 +950,8 @@ export function FilesBrowserView({
                 } ${!canOpenEditSheet ? 'opacity-40 cursor-not-allowed' : ''}`}
               >
                 <FolderInput className="w-[18px] h-[18px] shrink-0 mb-1" aria-hidden="true" />
-                <span className="text-[10.5px] sm:text-[11px] font-medium leading-none truncate max-w-full">
-                  העבר
+                <span className="text-[0.65625rem] sm:text-[0.6875rem] font-medium leading-none truncate max-w-full">
+                  {t.moveAction}
                 </span>
               </button>
 
@@ -898,7 +970,7 @@ export function FilesBrowserView({
                 } ${!canRenameSelected ? 'opacity-40 cursor-not-allowed' : ''}`}
               >
                 <FilePenLine className="w-[18px] h-[18px] shrink-0 mb-1" aria-hidden="true" />
-                <span className="text-[10.5px] sm:text-[11px] font-medium leading-none truncate max-w-full">
+                <span className="text-[0.65625rem] sm:text-[0.6875rem] font-medium leading-none truncate max-w-full">
                   {t.renameAction}
                 </span>
               </button>
@@ -914,7 +986,7 @@ export function FilesBrowserView({
                 } ${!canEditSelected ? 'opacity-40 cursor-not-allowed' : ''}`}
               >
                 <Trash2 className="w-[18px] h-[18px] shrink-0 mb-1" aria-hidden="true" />
-                <span className="text-[10.5px] sm:text-[11px] font-medium leading-none truncate max-w-full">
+                <span className="text-[0.65625rem] sm:text-[0.6875rem] font-medium leading-none truncate max-w-full">
                   {t.deleteAction}
                 </span>
               </button>
@@ -941,7 +1013,7 @@ export function FilesBrowserView({
             }`}
           >
             <Share2 className="w-[18px] h-[18px] shrink-0 mb-1" aria-hidden="true" />
-            <span className="text-[10.5px] sm:text-[11px] font-medium leading-none truncate max-w-full">
+            <span className="text-[0.65625rem] sm:text-[0.6875rem] font-medium leading-none truncate max-w-full">
               {t.shareAction}
             </span>
           </button>
@@ -959,7 +1031,7 @@ export function FilesBrowserView({
               }`}
             >
               <CheckSquare className="w-[18px] h-[18px] shrink-0 mb-1" aria-hidden="true" />
-              <span className="text-[10.5px] sm:text-[11px] font-medium leading-none truncate max-w-full">
+              <span className="text-[0.65625rem] sm:text-[0.6875rem] font-medium leading-none truncate max-w-full">
                 {allSelected ? t.deselectAll : t.selectAll}
               </span>
             </button>
@@ -978,7 +1050,7 @@ export function FilesBrowserView({
               } ${isInsideZipView ? 'opacity-40 cursor-not-allowed' : ''}`}
             >
               <BrushCleaning className="w-[18px] h-[18px] shrink-0 mb-1" aria-hidden="true" />
-              <span className="text-[10.5px] sm:text-[11px] font-medium leading-none truncate max-w-full">
+              <span className="text-[0.65625rem] sm:text-[0.6875rem] font-medium leading-none truncate max-w-full">
                 {t.cleanAction}
               </span>
             </button>

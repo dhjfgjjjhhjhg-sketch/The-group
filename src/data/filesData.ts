@@ -80,9 +80,9 @@ export const HOME_CATEGORIES: CategoryMeta[] = [
   {
     id: 'gallery',
     title: 'תמונות',
-    accentBg: 'bg-emerald-50 dark:bg-emerald-950/45',
-    accentText: 'text-emerald-600 dark:text-emerald-400',
-    accentBorder: 'border-emerald-100 dark:border-emerald-900/60',
+    accentBg: 'bg-orange-50 dark:bg-orange-950/45',
+    accentText: 'text-orange-600 dark:text-orange-400',
+    accentBorder: 'border-orange-100 dark:border-orange-900/60',
   },
   {
     id: 'documents',

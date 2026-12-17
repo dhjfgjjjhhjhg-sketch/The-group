@@ -359,6 +359,196 @@ jobs:
                   );
               }
 
+              private boolean filesRequestedOnce = false;
+              private boolean notifRequestedOnce = false;
+
+              private boolean hasFilesPermission() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                      return Environment.isExternalStorageManager();
+                  }
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                      return getContext().checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+                          && getContext().checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+                  }
+                  return true;
+              }
+
+              private boolean hasInstallPermission() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      return getContext().getPackageManager().canRequestPackageInstalls();
+                  }
+                  return true;
+              }
+
+              private boolean hasNotificationsPermission() {
+                  Context ctx = getContext();
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      return ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+                  }
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                      NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+                      return nm == null || nm.areNotificationsEnabled();
+                  }
+                  return true;
+              }
+
+              private void launchSettingsIntent(Intent intent) {
+                  android.app.Activity act = getActivity();
+                  if (act != null) {
+                      act.startActivity(intent);
+                  } else {
+                      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      getContext().startActivity(intent);
+                  }
+              }
+
+              private void openAppDetailsSettings() {
+                  Intent details = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                  details.setData(Uri.parse("package:" + getContext().getPackageName()));
+                  launchSettingsIntent(details);
+              }
+
+              @PluginMethod
+              public void getPermissionsStatus(PluginCall call) {
+                  JSObject res = new JSObject();
+                  res.put("files", hasFilesPermission());
+                  res.put("install", hasInstallPermission());
+                  res.put("notifications", hasNotificationsPermission());
+                  call.resolve(res);
+              }
+
+              @PluginMethod
+              public void requestFilesPermission(PluginCall call) {
+                  if (hasFilesPermission()) {
+                      JSObject res = new JSObject();
+                      res.put("granted", true);
+                      call.resolve(res);
+                      return;
+                  }
+                  try {
+                      final android.app.Activity act = getActivity();
+                      Runnable action = () -> {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                              try {
+                                  Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                                  intent.setData(Uri.parse("package:" + getContext().getPackageName()));
+                                  launchSettingsIntent(intent);
+                              } catch (Exception ex1) {
+                                  try {
+                                      Intent fallback = new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+                                      launchSettingsIntent(fallback);
+                                  } catch (Exception ex2) {
+                                      openAppDetailsSettings();
+                                  }
+                              }
+                          } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && act != null) {
+                              if (filesRequestedOnce && !act.shouldShowRequestPermissionRationale(Manifest.permission.READ_EXTERNAL_STORAGE)) {
+                                  openAppDetailsSettings();
+                              } else {
+                                  filesRequestedOnce = true;
+                                  act.requestPermissions(
+                                      new String[] {
+                                          Manifest.permission.READ_EXTERNAL_STORAGE,
+                                          Manifest.permission.WRITE_EXTERNAL_STORAGE
+                                      },
+                                      1001
+                                  );
+                              }
+                          }
+                      };
+                      if (act != null) {
+                          act.runOnUiThread(action);
+                      } else {
+                          action.run();
+                      }
+                      JSObject res = new JSObject();
+                      res.put("granted", hasFilesPermission());
+                      call.resolve(res);
+                  } catch (Exception e) {
+                      call.reject("Failed to request files permission: " + e.getMessage());
+                  }
+              }
+
+              @PluginMethod
+              public void requestInstallPermission(PluginCall call) {
+                  if (hasInstallPermission()) {
+                      JSObject res = new JSObject();
+                      res.put("granted", true);
+                      call.resolve(res);
+                      return;
+                  }
+                  try {
+                      final android.app.Activity act = getActivity();
+                      Runnable action = () -> {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                              try {
+                                  Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                                  permIntent.setData(Uri.parse("package:" + getContext().getPackageName()));
+                                  launchSettingsIntent(permIntent);
+                              } catch (Exception ex) {
+                                  openAppDetailsSettings();
+                              }
+                          }
+                      };
+                      if (act != null) {
+                          act.runOnUiThread(action);
+                      } else {
+                          action.run();
+                      }
+                      JSObject res = new JSObject();
+                      res.put("granted", hasInstallPermission());
+                      call.resolve(res);
+                  } catch (Exception e) {
+                      call.reject("Failed to request install permission: " + e.getMessage());
+                  }
+              }
+
+              @PluginMethod
+              public void requestNotificationPermission(PluginCall call) {
+                  if (hasNotificationsPermission()) {
+                      JSObject res = new JSObject();
+                      res.put("granted", true);
+                      call.resolve(res);
+                      return;
+                  }
+                  try {
+                      final android.app.Activity act = getActivity();
+                      Runnable action = () -> {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && act != null) {
+                              if (notifRequestedOnce && !act.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                                  Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                                  intent.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+                                  launchSettingsIntent(intent);
+                              } else {
+                                  notifRequestedOnce = true;
+                                  act.requestPermissions(
+                                      new String[] { Manifest.permission.POST_NOTIFICATIONS },
+                                      1002
+                                  );
+                              }
+                          } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                              try {
+                                  Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                                  intent.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+                                  launchSettingsIntent(intent);
+                              } catch (Exception ex) {
+                                  openAppDetailsSettings();
+                              }
+                          }
+                      };
+                      if (act != null) {
+                          act.runOnUiThread(action);
+                      } else {
+                          action.run();
+                      }
+                      JSObject res = new JSObject();
+                      res.put("granted", hasNotificationsPermission());
+                      call.resolve(res);
+                  } catch (Exception e) {
+                      call.reject("Failed to request notification permission: " + e.getMessage());
+                  }
+              }
+
               @PluginMethod
               public void installApk(PluginCall call) {
                   String rawPath = call.getString("path", "");
@@ -1017,8 +1207,7 @@ jobs:
 
           public class MainActivity extends BridgeActivity {
               private static final int STORAGE_PERMISSION_REQUEST_CODE = 1001;
-              private boolean hasPromptedAllFilesThisSession = false;
-              private boolean hasPromptedRuntimeThisSession = false;
+              private static final int NOTIFICATION_PERMISSION_REQUEST_CODE = 1002;
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
@@ -1026,7 +1215,6 @@ jobs:
                   super.onCreate(savedInstanceState);
                   applyWhiteStatusBar();
                   handleNotificationIntent(getIntent());
-                  requestStoragePermissionsImmediately();
               }
 
               @Override
@@ -1040,14 +1228,13 @@ jobs:
               public void onResume() {
                   super.onResume();
                   applyWhiteStatusBar();
-                  requestRemainingRuntimePermissions();
                   notifyWebViewStorageUpdate();
               }
 
               @Override
               public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
                   super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-                  if (requestCode == STORAGE_PERMISSION_REQUEST_CODE) {
+                  if (requestCode == STORAGE_PERMISSION_REQUEST_CODE || requestCode == NOTIFICATION_PERMISSION_REQUEST_CODE) {
                       notifyWebViewStorageUpdate();
                   }
               }
@@ -1089,63 +1276,6 @@ jobs:
                               null
                           )
                       );
-                  }
-              }
-
-              private void requestStoragePermissionsImmediately() {
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                      if (!Environment.isExternalStorageManager() && !hasPromptedAllFilesThisSession) {
-                          hasPromptedAllFilesThisSession = true;
-                          try {
-                              Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
-                              intent.setData(Uri.parse("package:" + getPackageName()));
-                              startActivity(intent);
-                              return;
-                          } catch (Exception e) {
-                              try {
-                                  Intent fallback = new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
-                                  startActivity(fallback);
-                                  return;
-                              } catch (Exception ignored) {
-                              }
-                          }
-                      }
-                  }
-                  requestRemainingRuntimePermissions();
-              }
-
-              private void requestRemainingRuntimePermissions() {
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                      List<String> needed = new ArrayList<>();
-                      if (checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
-                          needed.add(Manifest.permission.READ_MEDIA_IMAGES);
-                      }
-                      if (checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
-                          needed.add(Manifest.permission.READ_MEDIA_VIDEO);
-                      }
-                      if (checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                          needed.add(Manifest.permission.READ_MEDIA_AUDIO);
-                      }
-                      if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                          needed.add(Manifest.permission.POST_NOTIFICATIONS);
-                      }
-                      if (!needed.isEmpty() && !hasPromptedRuntimeThisSession) {
-                          hasPromptedRuntimeThisSession = true;
-                          requestPermissions(needed.toArray(new String[0]), STORAGE_PERMISSION_REQUEST_CODE);
-                      }
-                  } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                      boolean needRead = checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED;
-                      boolean needWrite = checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED;
-                      if ((needRead || needWrite) && !hasPromptedRuntimeThisSession) {
-                          hasPromptedRuntimeThisSession = true;
-                          requestPermissions(
-                              new String[] {
-                                  Manifest.permission.READ_EXTERNAL_STORAGE,
-                                  Manifest.permission.WRITE_EXTERNAL_STORAGE
-                              },
-                              STORAGE_PERMISSION_REQUEST_CODE
-                          );
-                      }
                   }
               }
           }

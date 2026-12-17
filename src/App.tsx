@@ -3,6 +3,7 @@ import { Search } from 'lucide-react';
 import { DiagnosticsModal } from './components/DiagnosticsModal';
 import { FilesBrowserView } from './components/FilesBrowserView';
 import { HomeView } from './components/HomeView';
+import { OnboardingScreen } from './components/OnboardingScreen';
 import { SettingsView } from './components/SettingsView';
 import { SideMenu } from './components/SideMenu';
 import { SplashScreen } from './components/SplashScreen';
@@ -99,6 +100,14 @@ function readStoredLanguage(): LanguageOption {
     // ignore storage access issues
   }
   return 'he';
+}
+
+function readStoredOnboardingDone(): boolean {
+  try {
+    return window.localStorage.getItem('myfiles_onboarding_v2_done') === 'true';
+  } catch {
+    return false;
+  }
 }
 
 function readStoredStringArray(key: string): string[] {
@@ -224,6 +233,7 @@ export default function App() {
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [splashFading, setSplashFading] = useState(false);
+  const [onboardingDone, setOnboardingDone] = useState<boolean>(readStoredOnboardingDone);
   const [fontSize, setFontSize] = useState<FontSizeOption>(readStoredFontSize);
   const [theme, setTheme] = useState<ThemeOption>(readStoredTheme);
   const [accentColor, setAccentColor] = useState<AccentColorOption>(readStoredAccentColor);
@@ -368,6 +378,7 @@ export default function App() {
   );
 
   useEffect(() => {
+    if (!onboardingDone) return;
     void runStorageScan(true);
 
     const handlePermissionOrResume = () => {
@@ -395,7 +406,7 @@ export default function App() {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       document.removeEventListener('resume', handlePermissionOrResume);
     };
-  }, [runStorageScan]);
+  }, [onboardingDone, runStorageScan]);
 
   const cleanables = useMemo(() => {
     return detectCleanables(scannedFiles);
@@ -425,7 +436,7 @@ export default function App() {
 
   // Automatically send phone pull-down notification when duplicates or unused apps are detected
   useEffect(() => {
-    if (showSplash || isScanning) return;
+    if (showSplash || !onboardingDone || isScanning) return;
 
     if (!cleanables.hasItems) {
       if (notifiedSignatureRef.current !== null) {
@@ -464,7 +475,7 @@ export default function App() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [showSplash, isScanning, cleanables]);
+  }, [showSplash, onboardingDone, isScanning, cleanables]);
 
   const t = TRANSLATIONS[language];
   const langConfig = LANGUAGE_OPTIONS.find((item) => item.id === language) ?? LANGUAGE_OPTIONS[0];
@@ -481,6 +492,10 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', theme === 'dark' ? '#0f172a' : '#ffffff');
+    }
     try {
       window.localStorage.setItem('myfiles_theme', theme);
     } catch {
@@ -1028,7 +1043,9 @@ export default function App() {
         showNotice(entry.kind === 'audio' ? t.noAppForAudio : t.noAppForFile);
       } else if (res.unsupported) {
         setSelectedFile(entry);
-        showNotice(t.openWithAppWebHint);
+        if (entry.kind !== 'image') {
+          showNotice(t.openWithAppWebHint);
+        }
       }
     } catch {
       showNotice(t.noAppForFile);
@@ -1212,12 +1229,28 @@ export default function App() {
     }
   };
 
+  const handleCompleteOnboarding = useCallback(() => {
+    try {
+      window.localStorage.setItem('myfiles_onboarding_v2_done', 'true');
+    } catch {
+      // ignore storage access issues
+    }
+    setOnboardingDone(true);
+  }, []);
+
   return (
     <div
       style={{ touchAction: 'pan-y' }}
       className="fixed inset-0 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 flex flex-col overflow-hidden transition-colors duration-200"
     >
       {showSplash && <SplashScreen title={t.appTitle} fadingOut={splashFading} />}
+      {!onboardingDone && (
+        <OnboardingScreen
+          t={t}
+          onRunScan={() => runStorageScan(true)}
+          onComplete={handleCompleteOnboarding}
+        />
+      )}
       <TopBar
         t={t}
         isRtl={isRtl}

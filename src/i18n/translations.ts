@@ -118,6 +118,16 @@ export interface Translations {
   noSearchResults: string;
   openDocumentTitle: string;
   openDocumentSubtitle: string;
+  moveAction: string;
+  diagSelectedCount: (count: number) => string;
+  diagScanning: string;
+  diagEmpty: string;
+  diagCleanSelected: string;
+  diagCleanSelectedWithSize: (size: string) => string;
+  diagConfirmTitle: string;
+  diagConfirmBody: (count: number, size: string) => string;
+  diagCleanNow: string;
+  diagCleanedSuccess: (count: number) => string;
   openWithPhoneApps: string;
   openWithPhoneAppsDesc: string;
   inAppPreview: string;
@@ -125,6 +135,30 @@ export interface Translations {
   shareDocumentOption: string;
   shareDocumentOptionDesc: string;
   openWithAppWebHint: string;
+  onboardingPermTitle: string;
+  onboardingPermSubtitle: string;
+  permFilesTitle: string;
+  permFilesDesc: string;
+  permInstallTitle: string;
+  permInstallDesc: string;
+  permNotifTitle: string;
+  permNotifDesc: string;
+  permGrantBtn: string;
+  permGrantedBtn: string;
+  onboardingNextToScan: string;
+  scannerTitle: string;
+  scannerRunningSubtitle: string;
+  scannerDoneSubtitle: string;
+  scannerItemStorage: string;
+  scannerItemImages: string;
+  scannerItemDocs: string;
+  scannerItemDownloadsApps: string;
+  scannerItemAudio: string;
+  scannerItemDuplicates: string;
+  scannerRowPending: string;
+  scannerRowScanning: string;
+  scannerRowDone: string;
+  enterAppButton: string;
 }
 
 export const LANGUAGE_OPTIONS: { id: LanguageOption; label: string; dir: 'rtl' | 'ltr' }[] = [
@@ -277,6 +311,17 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     noSearchResults: 'לא נמצאו תוצאות',
     openDocumentTitle: 'פתיחת מסמך',
     openDocumentSubtitle: 'עם מה לפתוח את המסמך?',
+    moveAction: 'העבר',
+    diagSelectedCount: (count) => `נבחרו ${count} פריטים`,
+    diagScanning: 'סורק ומזהה קבצים כפולים ואפליקציות...',
+    diagEmpty: 'לא נמצאו קבצים כפולים או אפליקציות מיותרות',
+    diagCleanSelected: 'נקה פריטים נבחרים',
+    diagCleanSelectedWithSize: (size) => `נקה פריטים נבחרים (${size})`,
+    diagConfirmTitle: 'אישור ניקוי פריטים',
+    diagConfirmBody: (count, size) =>
+      `האם אתה בטוח שברצונך לנקות ${count} פריטים נבחרים (${size}) מהמכשיר?`,
+    diagCleanNow: 'נקה עכשיו',
+    diagCleanedSuccess: (count) => `נמחקו בהצלחה ${count} פריטים`,
     openWithPhoneApps: 'אפליקציות בטלפון',
     openWithPhoneAppsDesc: 'פתיחה באמצעות האפליקציות המותקנות במכשיר (Drive, Word, Acrobat וכו\')',
     inAppPreview: 'תצוגה מקדימה ופרטים',
@@ -284,6 +329,30 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     shareDocumentOption: 'שיתוף המסמך',
     shareDocumentOptionDesc: 'שליחה בוואטסאפ, דוא״ל או אפליקציות אחרות',
     openWithAppWebHint: 'פתיחה באמצעות אפליקציות המכשיר זמינה בטלפון האנדרואיד',
+    onboardingPermTitle: 'הרשאות כניסה ראשונית',
+    onboardingPermSubtitle: 'אשרו את ההרשאות הבאות כדי שנוכל לסרוק ולנהל את הקבצים במכשיר',
+    permFilesTitle: 'אישור קריאת קבצים',
+    permFilesDesc: 'גישה לקריאה וניהול של קבצים ותיקיות במכשיר',
+    permInstallTitle: 'אישור התקנה ממקורות לא ידועים',
+    permInstallDesc: 'אפשרות להתקין קבצי APK ישירות מתוך האפליקציה',
+    permNotifTitle: 'אישור התראות',
+    permNotifDesc: 'התראות על קבצים כפולים ופינוי מקום אחסון',
+    permGrantBtn: 'אשר',
+    permGrantedBtn: 'אושר',
+    onboardingNextToScan: 'המשך לסריקת קבצים',
+    scannerTitle: 'סורק קבצים',
+    scannerRunningSubtitle: 'סורק כעת את האחסון והתיקיות במכשיר...',
+    scannerDoneSubtitle: 'סריקת הקבצים הסתיימה בהצלחה',
+    scannerItemStorage: 'אחסון טלפון וכרטיס חיצוני',
+    scannerItemImages: 'תמונות ומדיה',
+    scannerItemDocs: 'מסמכים וקבצי PDF',
+    scannerItemDownloadsApps: 'הורדות וקבצי APK',
+    scannerItemAudio: 'הקלטות וקבצי שמע',
+    scannerItemDuplicates: 'בדיקת קבצים כפולים וניקוי',
+    scannerRowPending: 'ממתין',
+    scannerRowScanning: 'סורק...',
+    scannerRowDone: 'הסתיים',
+    enterAppButton: 'לאפליקציה',
   },
   ar: {
     appTitle: 'ملفاتي',
@@ -427,6 +496,17 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     noSearchResults: 'لم يتم العثور على نتائج',
     openDocumentTitle: 'فتح المستند',
     openDocumentSubtitle: 'بماذا تريد فتح هذا المستند؟',
+    moveAction: 'نقل',
+    diagSelectedCount: (count) => `تم تحديد ${count} عناصر`,
+    diagScanning: 'جارٍ فحص وتحديد الملفات المكررة والتطبيقات...',
+    diagEmpty: 'لم يتم العثور على ملفات مكررة أو تطبيقات غير ضرورية',
+    diagCleanSelected: 'تنظيف العناصر المحددة',
+    diagCleanSelectedWithSize: (size) => `تنظيف العناصر المحددة (${size})`,
+    diagConfirmTitle: 'تأكيد تنظيف العناصر',
+    diagConfirmBody: (count, size) =>
+      `هل أنت متأكد أنك تريد حذف ${count} عناصر محددة (${size}) من الجهاز؟`,
+    diagCleanNow: 'تنظيف الآن',
+    diagCleanedSuccess: (count) => `تم حذف ${count} عناصر بنجاح`,
     openWithPhoneApps: 'تطبيقات الهاتف',
     openWithPhoneAppsDesc: 'الفتح بواسطة التطبيقات المثبتة في الهاتف (Drive, Word, Acrobat وغيرها)',
     inAppPreview: 'معاينة وتفاصيل',
@@ -434,6 +514,30 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     shareDocumentOption: 'مشاركة المستند',
     shareDocumentOptionDesc: 'إرسال عبر واتساب أو البريد أو تطبيقات أخرى',
     openWithAppWebHint: 'الفتح عبر تطبيقات الهاتف متاح في تطبيق أندرويد',
+    onboardingPermTitle: 'أذونات التشغيل الأول',
+    onboardingPermSubtitle: 'يرجى منح الأذونات التالية ليتمكن التطبيق من فحص ملفات جهازك وإدارتها',
+    permFilesTitle: 'إذن قراءة الملفات',
+    permFilesDesc: 'الوصول إلى قراءة وإدارة الملفات والمجلدات على الجهاز',
+    permInstallTitle: 'إذن التثبيت من مصادر غير معروفة',
+    permInstallDesc: 'إمكانية تثبيت ملفات APK مباشرة من داخل التطبيق',
+    permNotifTitle: 'إذن الإشعارات',
+    permNotifDesc: 'تنبيهات حول الملفات المكررة وتفريغ مساحة التخزين',
+    permGrantBtn: 'سماح',
+    permGrantedBtn: 'تم السماح',
+    onboardingNextToScan: 'متابعة إلى فحص الملفات',
+    scannerTitle: 'فاحص الملفات',
+    scannerRunningSubtitle: 'جاري فحص وحدة التخزين والمجلدات الآن...',
+    scannerDoneSubtitle: 'تم فحص الملفات بنجاح',
+    scannerItemStorage: 'تخزين الهاتف والبطاقة الخارجية',
+    scannerItemImages: 'الصور والوسائط',
+    scannerItemDocs: 'المستندات وملفات PDF',
+    scannerItemDownloadsApps: 'التنزيلات وملفات APK',
+    scannerItemAudio: 'التسجيلات والصوتيات',
+    scannerItemDuplicates: 'فحص الملفات المكررة والتنظيف',
+    scannerRowPending: 'في الانتظار',
+    scannerRowScanning: 'جاري الفحص...',
+    scannerRowDone: 'مكتمل',
+    enterAppButton: 'إلى التطبيق',
   },
   ru: {
     appTitle: 'Мои файлы',
@@ -583,6 +687,17 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     noSearchResults: 'Результатов не найдено',
     openDocumentTitle: 'Открыть документ',
     openDocumentSubtitle: 'Чем открыть этот документ?',
+    moveAction: 'Переместить',
+    diagSelectedCount: (count) => `Выбрано: ${count}`,
+    diagScanning: 'Поиск дубликатов и неиспользуемых приложений...',
+    diagEmpty: 'Дубликаты и неиспользуемые приложения не найдены',
+    diagCleanSelected: 'Очистить выбранное',
+    diagCleanSelectedWithSize: (size) => `Очистить выбранное (${size})`,
+    diagConfirmTitle: 'Подтверждение очистки',
+    diagConfirmBody: (count, size) =>
+      `Удалить выбранные элементы (${count}, ${size}) с устройства?`,
+    diagCleanNow: 'Очистить',
+    diagCleanedSuccess: (count) => `Удалено элементов: ${count}`,
     openWithPhoneApps: 'Приложения на телефоне',
     openWithPhoneAppsDesc: 'Открыть с помощью установленных приложений (Drive, Word, Acrobat и др.)',
     inAppPreview: 'Просмотр и сведения',
@@ -590,6 +705,30 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     shareDocumentOption: 'Поделиться документом',
     shareDocumentOptionDesc: 'Отправить через WhatsApp, почту или другие приложения',
     openWithAppWebHint: 'Выбор установленных приложений доступен на телефоне Android',
+    onboardingPermTitle: 'Первичная настройка разрешений',
+    onboardingPermSubtitle: 'Разрешите доступ, чтобы приложение могло сканировать и управлять файлами',
+    permFilesTitle: 'Доступ к чтению файлов',
+    permFilesDesc: 'Просмотр и управление файлами и папками на устройстве',
+    permInstallTitle: 'Установка из неизвестных источников',
+    permInstallDesc: 'Возможность устанавливать APK-файлы прямо из приложения',
+    permNotifTitle: 'Разрешение на уведомления',
+    permNotifDesc: 'Уведомления о дубликатах и очистке памяти',
+    permGrantBtn: 'Разрешить',
+    permGrantedBtn: 'Разрешено',
+    onboardingNextToScan: 'Перейти к сканированию',
+    scannerTitle: 'Сканер файлов',
+    scannerRunningSubtitle: 'Сканирование памяти и папок устройства...',
+    scannerDoneSubtitle: 'Сканирование файлов завершено',
+    scannerItemStorage: 'Память телефона и SD-карта',
+    scannerItemImages: 'Изображения и медиа',
+    scannerItemDocs: 'Документы и PDF',
+    scannerItemDownloadsApps: 'Загрузки и APK-файлы',
+    scannerItemAudio: 'Записи и аудио',
+    scannerItemDuplicates: 'Поиск дубликатов и очистка',
+    scannerRowPending: 'Ожидание',
+    scannerRowScanning: 'Сканирование...',
+    scannerRowDone: 'Готово',
+    enterAppButton: 'В приложение',
   },
   en: {
     appTitle: 'My Files',
@@ -733,6 +872,17 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     noSearchResults: 'No results found',
     openDocumentTitle: 'Open Document',
     openDocumentSubtitle: 'How would you like to open this document?',
+    moveAction: 'Move',
+    diagSelectedCount: (count) => `${count} selected`,
+    diagScanning: 'Scanning for duplicate files and unused apps...',
+    diagEmpty: 'No duplicate files or unnecessary apps found',
+    diagCleanSelected: 'Clean selected items',
+    diagCleanSelectedWithSize: (size) => `Clean selected items (${size})`,
+    diagConfirmTitle: 'Confirm cleanup',
+    diagConfirmBody: (count, size) =>
+      `Are you sure you want to remove ${count} selected items (${size}) from the device?`,
+    diagCleanNow: 'Clean now',
+    diagCleanedSuccess: (count) => `Successfully removed ${count} items`,
     openWithPhoneApps: 'Apps on phone',
     openWithPhoneAppsDesc: 'Open with installed phone apps (Drive, Word, Acrobat, etc.)',
     inAppPreview: 'In-app preview & details',
@@ -740,5 +890,29 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     shareDocumentOption: 'Share document',
     shareDocumentOptionDesc: 'Send via WhatsApp, email, or other apps',
     openWithAppWebHint: 'Opening with device apps is available in the Android app',
+    onboardingPermTitle: 'First-Time Setup',
+    onboardingPermSubtitle: 'Grant the following permissions so the app can scan and manage your files',
+    permFilesTitle: 'Read Files Permission',
+    permFilesDesc: 'Access to read and manage files and folders on your device',
+    permInstallTitle: 'Install Unknown Apps',
+    permInstallDesc: 'Allow installing APK packages directly from the app',
+    permNotifTitle: 'Notifications Permission',
+    permNotifDesc: 'Alerts for duplicate files and storage cleanup',
+    permGrantBtn: 'Allow',
+    permGrantedBtn: 'Allowed',
+    onboardingNextToScan: 'Continue to File Scanner',
+    scannerTitle: 'File Scanner',
+    scannerRunningSubtitle: 'Scanning device storage and folders...',
+    scannerDoneSubtitle: 'File scan completed successfully',
+    scannerItemStorage: 'Phone & SD Card Storage',
+    scannerItemImages: 'Images & Media',
+    scannerItemDocs: 'Documents & PDFs',
+    scannerItemDownloadsApps: 'Downloads & APK Files',
+    scannerItemAudio: 'Recordings & Audio',
+    scannerItemDuplicates: 'Duplicates & Cleanup Check',
+    scannerRowPending: 'Pending',
+    scannerRowScanning: 'Scanning...',
+    scannerRowDone: 'Done',
+    enterAppButton: 'Open App',
   },
 };

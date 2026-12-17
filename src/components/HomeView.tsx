@@ -275,6 +275,7 @@ export function HomeView({
               return (
                 <div key={category.id} className="relative w-full pb-[100%]">
                   <div
+                    data-fixed-color="true"
                     className={`absolute inset-0 w-full h-full p-2.5 sm:p-3 ${category.accentBg} border ${category.accentBorder} rounded-lg flex flex-col items-center justify-between gap-1.5`}
                   >
                     <button
@@ -287,6 +288,7 @@ export function HomeView({
                     </button>
 
                     <div
+                      data-fixed-color="true"
                       className={`flex-1 w-full ${category.accentText} flex items-center justify-center`}
                     >
                       <CategorySymbol id={category.id} />
@@ -317,6 +319,7 @@ export function HomeView({
                   className="relative w-full pb-[100%]"
                 >
                   <div
+                    data-fixed-color={isDragging ? undefined : 'true'}
                     className={
                       isDragging
                         ? 'absolute inset-0 w-full h-full rounded-lg border-2 border-dashed border-blue-400/80 dark:border-blue-500/70 bg-blue-50/40 dark:bg-blue-950/20'
@@ -330,6 +333,7 @@ export function HomeView({
                     {!isDragging && (
                       <>
                         <div
+                          data-fixed-color="true"
                           className={`flex-1 w-full ${category.accentText} flex items-center justify-center pointer-events-none`}
                         >
                           <CategorySymbol id={category.id} />
@@ -350,11 +354,13 @@ export function HomeView({
                 <button
                   type="button"
                   data-home-tile="true"
+                  data-fixed-color="true"
                   style={{ touchAction: 'manipulation' }}
                   onClick={() => onSelectCategory(category.id)}
                   className={`absolute inset-0 w-full h-full p-2.5 sm:p-3 ${category.accentBg} border ${category.accentBorder} rounded-lg flex flex-col items-center justify-between gap-1.5 transition-colors duration-100 cursor-pointer focus:outline-none`}
                 >
                   <div
+                    data-fixed-color="true"
                     className={`flex-1 w-full ${category.accentText} flex items-center justify-center`}
                   >
                     <CategorySymbol id={category.id} />
@@ -380,6 +386,7 @@ export function HomeView({
                   return (
                     <div key={category.id} className="relative w-full pb-[100%]">
                       <div
+                        data-fixed-color="true"
                         className={`absolute inset-0 w-full h-full p-2.5 sm:p-3 ${category.accentBg} border ${category.accentBorder} rounded-lg flex flex-col items-center justify-between gap-1.5 opacity-85`}
                       >
                         <button
@@ -392,6 +399,7 @@ export function HomeView({
                         </button>
 
                         <div
+                          data-fixed-color="true"
                           className={`flex-1 w-full ${category.accentText} flex items-center justify-center`}
                         >
                           <CategorySymbol id={category.id} />
@@ -412,6 +420,7 @@ export function HomeView({
 
       {dragState && draggedCategory && (
         <div
+          data-fixed-color="true"
           style={{
             left: dragState.x - dragState.offsetX,
             top: dragState.y - dragState.offsetY,
@@ -421,6 +430,7 @@ export function HomeView({
           className={`fixed z-40 pointer-events-none p-2.5 sm:p-3 ${draggedCategory.accentBg} border ${draggedCategory.accentBorder} rounded-lg flex flex-col items-center justify-between gap-1.5 scale-105 shadow-2xl shadow-slate-950/25 ring-2 ring-blue-500`}
         >
           <div
+            data-fixed-color="true"
             className={`flex-1 w-full ${draggedCategory.accentText} flex items-center justify-center`}
           >
             <CategorySymbol id={draggedCategory.id} />

@@ -623,6 +623,7 @@ export function SideMenu({
                       ref={(node) => {
                         rowRefs.current[category.id] = node;
                       }}
+                      data-fixed-color={isDragging ? undefined : 'true'}
                       className={`w-full min-h-[44px] px-3 py-2 rounded-none border-x-0 border-t-0 border-b flex items-center transition-colors ${
                         isDragging
                           ? 'bg-blue-50/90 dark:bg-blue-950/50 border-blue-400 dark:border-blue-600 ring-2 ring-inset ring-blue-500/50'
@@ -693,6 +694,7 @@ export function SideMenu({
                           key={category.id}
                           type="button"
                           data-no-press="true"
+                          data-fixed-color="true"
                           onClick={() => onRestoreCategory(category.id)}
                           aria-label={t.restoreCategory(categoryTitle)}
                           className={`w-full min-h-[44px] px-4 py-2.5 rounded-none border-x-0 border-t-0 border-b ${category.accentBg} ${category.accentBorder} opacity-85 hover:opacity-100 flex items-center justify-between text-left dir-rtl:text-right transition-opacity cursor-pointer focus:outline-none`}
@@ -719,6 +721,7 @@ export function SideMenu({
                     key={category.id}
                     type="button"
                     data-no-press="true"
+                    data-fixed-color="true"
                     onClick={() => handleNavigate(category.id)}
                     className={`w-full min-h-[46px] px-4 py-3 rounded-none border-x-0 border-t-0 border-b flex items-center text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
                       isActive

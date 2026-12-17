@@ -115,7 +115,7 @@ export function DiagnosticsModal({
       await onDeleteEntries(targets);
       setSelectedIds(new Set());
       setShowConfirmModal(false);
-      setSuccessToast(`נמחקו בהצלחה ${targets.length} פריטים`);
+      setSuccessToast(t.diagCleanedSuccess(targets.length));
       window.setTimeout(() => setSuccessToast(null), 3000);
     } catch {
       // ignore
@@ -153,7 +153,7 @@ export function DiagnosticsModal({
         className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/40 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between shrink-0"
       >
         <div className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 truncate mr-2 dir-rtl:mr-0 dir-rtl:ml-2">
-          <span>נבחרו {selectedCount} פריטים</span>
+          <span>{t.diagSelectedCount(selectedCount)}</span>
           {selectedBytes > 0 && (
             <span className="tabular-nums font-semibold text-blue-600 dark:text-blue-400 ms-1.5">
               ({formatBytes(selectedBytes)})
@@ -179,7 +179,7 @@ export function DiagnosticsModal({
               aria-hidden="true"
             />
           )}
-          <span>בחר הכל</span>
+          <span>{allSelected ? t.deselectAll : t.selectAll}</span>
         </button>
       </div>
 
@@ -199,7 +199,7 @@ export function DiagnosticsModal({
         {isScanning ? (
           <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-500">
             <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
-            <p className="text-sm font-medium">סורק ומזהה קבצים כפולים ואפליקציות...</p>
+            <p className="text-sm font-medium">{t.diagScanning}</p>
           </div>
         ) : cleanableItems.length === 0 ? (
           <div className="py-24 text-center flex flex-col items-center justify-center gap-3 text-slate-500">
@@ -207,7 +207,7 @@ export function DiagnosticsModal({
               <Check className="w-8 h-8 text-emerald-600" />
             </div>
             <p className="text-base font-semibold text-slate-800 dark:text-slate-200">
-              לא נמצאו קבצים כפולים או אפליקציות מיותרות
+              {t.diagEmpty}
             </p>
           </div>
         ) : (
@@ -282,8 +282,8 @@ export function DiagnosticsModal({
             <Trash2 className="w-5 h-5 shrink-0 mr-2 dir-rtl:mr-0 dir-rtl:ml-2" />
             <span>
               {selectedCount > 0
-                ? `נקה פריטים נבחרים (${formatBytes(selectedBytes)})`
-                : 'נקה פריטים נבחרים'}
+                ? t.diagCleanSelectedWithSize(formatBytes(selectedBytes))
+                : t.diagCleanSelected}
             </span>
           </button>
         </div>
@@ -306,10 +306,10 @@ export function DiagnosticsModal({
 
             <div className="space-y-1.5">
               <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                אישור ניקוי פריטים
+                {t.diagConfirmTitle}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                האם אתה בטוח שברצונך לנקות {selectedCount} פריטים נבחרים ({formatBytes(selectedBytes)}) מהמכשיר?
+                {t.diagConfirmBody(selectedCount, formatBytes(selectedBytes))}
               </p>
             </div>
 
@@ -323,7 +323,7 @@ export function DiagnosticsModal({
                 {isDeleting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
-                  <span>נקה עכשיו</span>
+                  <span>{t.diagCleanNow}</span>
                 )}
               </button>
               <button

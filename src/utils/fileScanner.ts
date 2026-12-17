@@ -128,6 +128,14 @@ interface NativeFileActionsPlugin {
   }) => Promise<{
     shared?: boolean;
   }>;
+  getPermissionsStatus?: () => Promise<{
+    files?: boolean;
+    install?: boolean;
+    notifications?: boolean;
+  }>;
+  requestFilesPermission?: () => Promise<{ granted?: boolean }>;
+  requestInstallPermission?: () => Promise<{ granted?: boolean }>;
+  requestNotificationPermission?: () => Promise<{ granted?: boolean }>;
 }
 
 export interface StorageVolumeStats {
@@ -1848,3 +1856,91 @@ export async function shareEntriesOnDevice(
 
   return 'unsupported';
 }
+
+export interface DevicePermissionsStatus {
+  files: boolean;
+  install: boolean;
+  notifications: boolean;
+}
+
+export async function getDevicePermissionsStatus(): Promise<DevicePermissionsStatus> {
+  if (isNativeCapacitor()) {
+    try {
+      const res = await callNativeAction<{
+        files?: boolean;
+        install?: boolean;
+        notifications?: boolean;
+      }>('getPermissionsStatus', {});
+      if (res) {
+        return {
+          files: Boolean(res.files),
+          install: Boolean(res.install),
+          notifications: Boolean(res.notifications),
+        };
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+
+  return {
+    files: false,
+    install: false,
+    notifications:
+      typeof Notification !== 'undefined' && Notification.permission === 'granted',
+  };
+}
+
+export async function requestDeviceFilesPermission(): Promise<boolean> {
+  if (isNativeCapacitor()) {
+    try {
+      const res = await callNativeAction<{ granted?: boolean }>('requestFilesPermission', {});
+      return Boolean(res?.granted);
+    } catch {
+      return false;
+    }
+  }
+
+  if (navigator.storage && typeof navigator.storage.getDirectory === 'function') {
+    try {
+      await navigator.storage.getDirectory();
+    } catch {
+      // ignore in restricted iframe
+    }
+  }
+  return true;
+}
+
+export async function requestDeviceInstallPermission(): Promise<boolean> {
+  if (isNativeCapacitor()) {
+    try {
+      const res = await callNativeAction<{ granted?: boolean }>('requestInstallPermission', {});
+      return Boolean(res?.granted);
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+export async function requestDeviceNotificationPermission(): Promise<boolean> {
+  if (isNativeCapacitor()) {
+    try {
+      const res = await callNativeAction<{ granted?: boolean }>('requestNotificationPermission', {});
+      return Boolean(res?.granted);
+    } catch {
+      return false;
+    }
+  }
+
+  if (typeof Notification !== 'undefined' && typeof Notification.requestPermission === 'function') {
+    try {
+      const result = await Notification.requestPermission();
+      return result === 'granted' || result === 'denied' ? true : true;
+    } catch {
+      return true;
+    }
+  }
+  return true;
+}
+

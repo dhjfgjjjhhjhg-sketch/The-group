@@ -145,10 +145,14 @@ export function TopBar({
           <>
             <div className="flex items-center min-w-0 flex-1">
               <button
+                key="topbar-search-back-btn"
                 type="button"
-                onClick={onCloseSearch}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onCloseSearch();
+                }}
                 aria-label={t.back}
-                className="icon-btn w-11 h-11 -ml-2 mr-1.5 sm:mr-2.5 dir-rtl:ml-1.5 sm:dir-rtl:ml-2.5 dir-rtl:-mr-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
+                className="icon-btn w-11 h-11 -ml-2 mr-1.5 sm:mr-2.5 dir-rtl:ml-1.5 sm:dir-rtl:ml-2.5 dir-rtl:-mr-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 [@media(hover:hover)]:hover:bg-slate-100 dark:[@media(hover:hover)]:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
               >
                 {isRtl ? (
                   <ArrowRight className="w-5 h-5" aria-hidden="true" />
@@ -173,23 +177,25 @@ export function TopBar({
             <div className="flex items-center shrink-0">
               {searchQuery.length > 0 && (
                 <button
+                  key="topbar-search-clear-btn"
                   type="button"
                   onClick={() => {
                     onSearchChange('');
                     searchInputRef.current?.focus();
                   }}
                   aria-label={t.close}
-                  className="icon-btn w-11 h-11 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
+                  className="icon-btn w-11 h-11 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 [@media(hover:hover)]:hover:bg-slate-100 dark:[@media(hover:hover)]:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
                 >
                   <X className="w-5 h-5" aria-hidden="true" />
                 </button>
               )}
 
               <button
+                key="topbar-search-menu-btn"
                 type="button"
                 onClick={onOpenMenu}
                 aria-label={t.openMenu}
-                className="icon-btn w-11 h-11 -mr-2 dir-rtl:mr-0 dir-rtl:-ml-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
+                className="icon-btn w-11 h-11 -mr-2 dir-rtl:mr-0 dir-rtl:-ml-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 [@media(hover:hover)]:hover:bg-slate-100 dark:[@media(hover:hover)]:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
               >
                 <Menu className="w-[22px] h-[22px]" aria-hidden="true" />
               </button>
@@ -200,13 +206,14 @@ export function TopBar({
             <div className="flex items-center min-w-0">
               {isHome ? (
                 <button
+                  key="topbar-options-btn"
                   ref={buttonRef}
                   type="button"
                   onClick={() => setIsOptionsOpen((prev) => !prev)}
                   aria-label={t.options}
                   aria-haspopup="menu"
                   aria-expanded={isOptionsOpen}
-                  className="icon-btn w-11 h-11 -ml-2 mr-1.5 sm:mr-2.5 dir-rtl:ml-1.5 sm:dir-rtl:ml-2.5 dir-rtl:-mr-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none relative"
+                  className="icon-btn w-11 h-11 -ml-2 mr-1.5 sm:mr-2.5 dir-rtl:ml-1.5 sm:dir-rtl:ml-2.5 dir-rtl:-mr-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 [@media(hover:hover)]:hover:bg-slate-100 dark:[@media(hover:hover)]:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none relative"
                 >
                   <MoreVertical className="w-5 h-5" aria-hidden="true" />
                   {hasCleanableAlert && (
@@ -218,10 +225,14 @@ export function TopBar({
                 </button>
               ) : (
                 <button
+                  key="topbar-back-btn"
                   type="button"
-                  onClick={onBack}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onBack();
+                  }}
                   aria-label={t.back}
-                  className="icon-btn w-11 h-11 -ml-2 mr-1.5 sm:mr-2.5 dir-rtl:ml-1.5 sm:dir-rtl:ml-2.5 dir-rtl:-mr-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
+                  className="icon-btn w-11 h-11 -ml-2 mr-1.5 sm:mr-2.5 dir-rtl:ml-1.5 sm:dir-rtl:ml-2.5 dir-rtl:-mr-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 [@media(hover:hover)]:hover:bg-slate-100 dark:[@media(hover:hover)]:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
                 >
                   {isRtl ? (
                     <ArrowRight className="w-5 h-5" aria-hidden="true" />
@@ -244,7 +255,7 @@ export function TopBar({
                       type="button"
                       onClick={onResetCategories}
                       aria-label={t.resetDefault}
-                      className="h-9 px-2 bg-transparent text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white active:text-blue-700 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center justify-center transition-colors cursor-pointer focus:outline-none shrink-0"
+                      className="h-9 px-2 bg-transparent text-slate-700 dark:text-slate-200 [@media(hover:hover)]:hover:text-slate-900 dark:[@media(hover:hover)]:hover:text-white active:text-blue-700 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center justify-center transition-colors cursor-pointer focus:outline-none shrink-0"
                     >
                       {t.resetDefault}
                     </button>
@@ -253,7 +264,7 @@ export function TopBar({
                       type="button"
                       onClick={isEditMode ? onExitEditMode : onExitReorderMode}
                       aria-label={t.done}
-                      className="icon-btn w-11 h-11 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
+                      className="icon-btn w-11 h-11 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 [@media(hover:hover)]:hover:bg-slate-100 dark:[@media(hover:hover)]:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
                     >
                       <Check className="w-5 h-5" strokeWidth={2.2} aria-hidden="true" />
                     </button>
@@ -261,19 +272,21 @@ export function TopBar({
                 )}
 
                 <button
+                  key="topbar-search-btn"
                   type="button"
                   onClick={onOpenSearch}
                   aria-label={t.search}
-                  className="icon-btn w-11 h-11 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
+                  className="icon-btn w-11 h-11 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 [@media(hover:hover)]:hover:bg-slate-100 dark:[@media(hover:hover)]:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
                 >
                   <Search className="w-5 h-5" aria-hidden="true" />
                 </button>
 
                 <button
+                  key="topbar-menu-btn"
                   type="button"
                   onClick={onOpenMenu}
                   aria-label={t.openMenu}
-                  className="icon-btn w-11 h-11 -mr-2 dir-rtl:mr-0 dir-rtl:-ml-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
+                  className="icon-btn w-11 h-11 -mr-2 dir-rtl:mr-0 dir-rtl:-ml-2 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 [@media(hover:hover)]:hover:bg-slate-100 dark:[@media(hover:hover)]:hover:bg-slate-800 active:bg-blue-100/80 active:text-blue-700 transition-colors cursor-pointer shrink-0 focus:outline-none"
                 >
                   <Menu className="w-[22px] h-[22px]" aria-hidden="true" />
                 </button>

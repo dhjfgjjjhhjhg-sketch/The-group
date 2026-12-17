@@ -8,43 +8,57 @@
     --app-accent: #2563eb;
     --app-accent-hover: #1d4ed8;
     --app-accent-text: #ffffff;
+    --app-accent-fg: #2563eb;
     --app-accent-border: #2563eb;
     --app-accent-light: rgba(37, 99, 235, 0.12);
     --app-accent-ring: rgba(37, 99, 235, 0.45);
+  }
+  html.dark[data-accent="blue"] {
+    --app-accent-fg: #60a5fa;
   }
 
   html[data-accent="green"] {
     --app-accent: #059669;
     --app-accent-hover: #047857;
     --app-accent-text: #ffffff;
+    --app-accent-fg: #059669;
     --app-accent-border: #059669;
     --app-accent-light: rgba(5, 150, 105, 0.12);
     --app-accent-ring: rgba(5, 150, 105, 0.45);
+  }
+  html.dark[data-accent="green"] {
+    --app-accent-fg: #34d399;
   }
 
   html[data-accent="purple"] {
     --app-accent: #7c3aed;
     --app-accent-hover: #6d28d9;
     --app-accent-text: #ffffff;
+    --app-accent-fg: #7c3aed;
     --app-accent-border: #7c3aed;
     --app-accent-light: rgba(124, 58, 237, 0.12);
     --app-accent-ring: rgba(124, 58, 237, 0.45);
+  }
+  html.dark[data-accent="purple"] {
+    --app-accent-fg: #a78bfa;
   }
 
   html[data-accent="white"] {
     --app-accent: #ffffff;
     --app-accent-hover: #f1f5f9;
     --app-accent-text: #0f172a;
-    --app-accent-border: #94a3b8;
-    --app-accent-light: rgba(148, 163, 184, 0.15);
-    --app-accent-ring: rgba(148, 163, 184, 0.5);
+    --app-accent-fg: #334155;
+    --app-accent-border: #334155;
+    --app-accent-light: rgba(148, 163, 184, 0.18);
+    --app-accent-ring: rgba(51, 65, 85, 0.45);
   }
   html.dark[data-accent="white"] {
     --app-accent: #ffffff;
     --app-accent-hover: #f1f5f9;
     --app-accent-text: #0f172a;
+    --app-accent-fg: #ffffff;
     --app-accent-border: #ffffff;
-    --app-accent-light: rgba(255, 255, 255, 0.2);
+    --app-accent-light: rgba(255, 255, 255, 0.18);
     --app-accent-ring: rgba(255, 255, 255, 0.6);
   }
 
@@ -52,6 +66,7 @@
     --app-accent: #0f172a;
     --app-accent-hover: #1e293b;
     --app-accent-text: #ffffff;
+    --app-accent-fg: #0f172a;
     --app-accent-border: #0f172a;
     --app-accent-light: rgba(15, 23, 42, 0.12);
     --app-accent-ring: rgba(15, 23, 42, 0.45);
@@ -60,8 +75,9 @@
     --app-accent: #000000;
     --app-accent-hover: #18181b;
     --app-accent-text: #f8fafc;
-    --app-accent-border: #52525b;
-    --app-accent-light: rgba(255, 255, 255, 0.1);
+    --app-accent-fg: #e2e8f0;
+    --app-accent-border: #71717a;
+    --app-accent-light: rgba(255, 255, 255, 0.12);
     --app-accent-ring: rgba(255, 255, 255, 0.35);
   }
 
@@ -69,14 +85,16 @@
     --app-accent: #eab308;
     --app-accent-hover: #ca8a04;
     --app-accent-text: #0f172a;
+    --app-accent-fg: #a16207;
     --app-accent-border: #ca8a04;
-    --app-accent-light: rgba(234, 179, 8, 0.16);
-    --app-accent-ring: rgba(234, 179, 8, 0.5);
+    --app-accent-light: rgba(234, 179, 8, 0.18);
+    --app-accent-ring: rgba(234, 179, 8, 0.55);
   }
   html.dark[data-accent="yellow"] {
     --app-accent: #facc15;
     --app-accent-hover: #eab308;
     --app-accent-text: #0f172a;
+    --app-accent-fg: #facc15;
     --app-accent-border: #facc15;
     --app-accent-light: rgba(250, 204, 21, 0.2);
     --app-accent-ring: rgba(250, 204, 21, 0.5);
@@ -189,7 +207,7 @@
   [role="menuitem"]:not([data-accent-menu="true"]):active,
   [role="menuitem"]:not([data-accent-menu="true"]).is-pressed {
     background-color: var(--app-accent-light, rgba(37, 99, 235, 0.14));
-    color: var(--app-accent, #1d4ed8);
+    color: var(--app-accent-fg, #1d4ed8);
   }
 
   html.dark .icon-btn:active,
@@ -197,7 +215,7 @@
   html.dark [role="menuitem"]:not([data-accent-menu="true"]):active,
   html.dark [role="menuitem"]:not([data-accent-menu="true"]).is-pressed {
     background-color: var(--app-accent-light, rgba(59, 130, 246, 0.24));
-    color: var(--app-accent, #60a5fa);
+    color: var(--app-accent-fg, #60a5fa);
   }
 
   .btn-ripple {
@@ -235,46 +253,71 @@
 }
 
 /* Dynamic Accent bindings */
-html[data-accent] .bg-blue-600:not([data-fixed-color="true"]) {
+html[data-accent] .bg-blue-600:not([data-fixed-color="true"]),
+html[data-accent] .bg-blue-500:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:bg-blue-400:not([data-fixed-color="true"]) {
   background-color: var(--app-accent) !important;
   color: var(--app-accent-text) !important;
 }
 
-html[data-accent] .border-blue-600:not([data-fixed-color="true"]) {
+html[data-accent] .bg-blue-50:not([data-fixed-color="true"]),
+html[data-accent] .bg-blue-50\/25:not([data-fixed-color="true"]),
+html[data-accent] .bg-blue-50\/40:not([data-fixed-color="true"]),
+html[data-accent] .bg-blue-50\/50:not([data-fixed-color="true"]),
+html[data-accent] .bg-blue-50\/70:not([data-fixed-color="true"]),
+html[data-accent] .bg-blue-50\/90:not([data-fixed-color="true"]),
+html[data-accent] .bg-blue-100\/60:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:bg-blue-950\/20:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:bg-blue-950\/25:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:bg-blue-950\/40:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:bg-blue-950\/50:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:bg-blue-950\/60:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:bg-blue-950\/80:not([data-fixed-color="true"]),
+html[data-accent] .active\:bg-blue-100\/60:active:not([data-fixed-color="true"]),
+html[data-accent] .active\:bg-blue-100\/80:active:not([data-fixed-color="true"]),
+html[data-accent] .active\:bg-blue-50:active:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:active\:bg-blue-950\/50:active:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:active\:bg-blue-950\/60:active:not([data-fixed-color="true"]) {
+  background-color: var(--app-accent-light) !important;
+}
+
+html[data-accent] .border-blue-600:not([data-fixed-color="true"]),
+html[data-accent] .border-blue-500:not([data-fixed-color="true"]),
+html[data-accent] .border-blue-400:not([data-fixed-color="true"]),
+html[data-accent] .border-blue-300:not([data-fixed-color="true"]),
+html[data-accent] .border-blue-200:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:border-blue-500:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:border-blue-600:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:border-blue-700:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:border-blue-800:not([data-fixed-color="true"]),
+html[data-accent] .focus\:border-blue-600:focus:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:focus\:border-blue-400:focus:not([data-fixed-color="true"]) {
   border-color: var(--app-accent-border) !important;
 }
 
-html[data-accent] .text-blue-600:not([data-fixed-color="true"]) {
-  color: var(--app-accent) !important;
-}
-
-html.dark[data-accent] .text-blue-400:not([data-fixed-color="true"]) {
-  color: var(--app-accent) !important;
+html[data-accent] .text-blue-600:not([data-fixed-color="true"]),
+html[data-accent] .text-blue-700:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:text-blue-400:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:text-blue-300:not([data-fixed-color="true"]),
+html[data-accent] .hover\:text-blue-600:hover:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:hover\:text-blue-400:hover:not([data-fixed-color="true"]),
+html[data-accent] .active\:text-blue-600:active:not([data-fixed-color="true"]),
+html[data-accent] .active\:text-blue-700:active:not([data-fixed-color="true"]),
+html.dark[data-accent] .dark\:active\:text-blue-400:active:not([data-fixed-color="true"]) {
+  color: var(--app-accent-fg) !important;
 }
 
 html[data-accent] .ring-blue-500:not([data-fixed-color="true"]) {
-  --tw-ring-color: var(--app-accent) !important;
+  --tw-ring-color: var(--app-accent-border) !important;
 }
 
 html[data-accent] .ring-blue-500\/50:not([data-fixed-color="true"]) {
   --tw-ring-color: var(--app-accent-ring) !important;
 }
 
-html[data-accent] .border-blue-500:not([data-fixed-color="true"]) {
-  border-color: var(--app-accent-border) !important;
-}
-
-html[data-accent] .hover\:bg-blue-700:hover:not([data-fixed-color="true"]) {
-  background-color: var(--app-accent-hover) !important;
-}
-
+html[data-accent] .hover\:bg-blue-700:hover:not([data-fixed-color="true"]),
 html[data-accent] .active\:bg-blue-700:active:not([data-fixed-color="true"]) {
   background-color: var(--app-accent-hover) !important;
-}
-
-html[data-accent] .bg-blue-500:not([data-fixed-color="true"]) {
-  background-color: var(--app-accent) !important;
-  color: var(--app-accent-text) !important;
 }
 
 @keyframes btn-ripple-expand {
