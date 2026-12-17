@@ -2,6 +2,7 @@ import { FileKind, LanguageOption, SectionId } from '../data/filesData';
 
 export interface Translations {
   appTitle: string;
+  menuTitle: string;
   sections: Record<SectionId, string>;
   storageLocations: string;
   navMenuAria: string;
@@ -171,12 +172,13 @@ export const LANGUAGE_OPTIONS: { id: LanguageOption; label: string; dir: 'rtl' |
 export const TRANSLATIONS: Record<LanguageOption, Translations> = {
   he: {
     appTitle: 'הקבצים שלי',
+    menuTitle: 'קבצים',
     sections: {
       home: 'הקבצים שלי',
       settings: 'הגדרות',
       apps: 'אפליקציות',
       downloads: 'הורדות',
-      bluetooth: 'שיתוף בלוטוס',
+      bluetooth: 'קבצים שהתקבלו',
       recordings: 'הקלטות',
       gallery: 'תמונות',
       documents: 'מסמכים',
@@ -356,6 +358,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
   },
   ar: {
     appTitle: 'ملفاتي',
+    menuTitle: 'الملفات',
     sections: {
       home: 'ملفاتي',
       settings: 'الإعدادات',
@@ -541,6 +544,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
   },
   ru: {
     appTitle: 'Мои файлы',
+    menuTitle: 'Файлы',
     sections: {
       home: 'Мои файлы',
       settings: 'Настройки',
@@ -732,6 +736,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
   },
   en: {
     appTitle: 'My Files',
+    menuTitle: 'Files',
     sections: {
       home: 'My Files',
       settings: 'Settings',

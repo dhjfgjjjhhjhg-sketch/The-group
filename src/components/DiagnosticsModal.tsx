@@ -7,6 +7,7 @@ import {
   Image as ImageIcon,
   Loader2,
   Package,
+  ScanSearch,
   Square,
   Trash2,
   X,
@@ -198,7 +199,7 @@ export function DiagnosticsModal({
       >
         {isScanning ? (
           <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-500">
-            <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+            <ScanSearch className="w-8 h-8 text-blue-600 animate-pulse" strokeWidth={1.75} aria-hidden="true" />
             <p className="text-sm font-medium">{t.diagScanning}</p>
           </div>
         ) : cleanableItems.length === 0 ? (

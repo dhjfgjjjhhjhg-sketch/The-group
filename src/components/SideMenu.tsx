@@ -1,17 +1,26 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+  Bluetooth,
   Check,
   ChevronDown,
   ChevronUp,
+  Clock,
+  Download,
+  FileText,
   GripVertical,
+  Heart,
+  Image as ImageIcon,
+  Mic,
   Minus,
   Pencil,
   Plus,
   Smartphone,
+  Star,
 } from 'lucide-react';
 import { CategoryId, CategoryMeta, HOME_CATEGORIES, SectionId } from '../data/filesData';
 import { Translations } from '../i18n/translations';
 import { DeviceStorageStats, formatStorageSize } from '../utils/fileScanner';
+import { ApkIcon } from './ApkIcon';
 import { SdCardIcon } from './SdCardIcon';
 
 const CATEGORY_MAP: Record<CategoryId, CategoryMeta> = HOME_CATEGORIES.reduce(
@@ -22,10 +31,36 @@ const CATEGORY_MAP: Record<CategoryId, CategoryMeta> = HOME_CATEGORIES.reduce(
   {} as Record<CategoryId, CategoryMeta>
 );
 
+function CategoryMenuSymbol({ id }: { id: CategoryId }) {
+  switch (id) {
+    case 'apps':
+      return <ApkIcon className="w-[18px] h-[14px]" />;
+    case 'downloads':
+      return <Download className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />;
+    case 'bluetooth':
+      return <Bluetooth className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />;
+    case 'recordings':
+      return <Mic className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />;
+    case 'gallery':
+      return <ImageIcon className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />;
+    case 'documents':
+      return <FileText className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />;
+    case 'liked':
+      return <Heart className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />;
+    case 'saved':
+      return <Star className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />;
+    case 'recent':
+      return <Clock className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />;
+    default:
+      return null;
+  }
+}
+
 interface SideMenuProps {
   t: Translations;
   isRtl: boolean;
   isOpen: boolean;
+  gestureDisabled?: boolean;
   activeSection: SectionId;
   categoryOrder: CategoryId[];
   hiddenCategoryIds: CategoryId[];
@@ -73,6 +108,7 @@ export function SideMenu({
   t,
   isRtl,
   isOpen,
+  gestureDisabled = false,
   activeSection,
   categoryOrder,
   hiddenCategoryIds,
@@ -91,6 +127,8 @@ export function SideMenu({
   const suppressClickUntilRef = useRef<number>(0);
   const isOpenRef = useRef(isOpen);
   isOpenRef.current = isOpen;
+  const gestureDisabledRef = useRef(gestureDisabled);
+  gestureDisabledRef.current = gestureDisabled;
   const isRtlRef = useRef(isRtl);
   isRtlRef.current = isRtl;
   const onOpenRef = useRef(onOpen);
@@ -191,6 +229,9 @@ export function SideMenu({
       }
 
       const openState = isOpenRef.current;
+      if (!openState && gestureDisabledRef.current) {
+        return;
+      }
 
       let minHorizontalTrigger = 7;
       if (!openState) {
@@ -571,7 +612,7 @@ export function SideMenu({
       >
         <div className="h-16 px-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between shrink-0">
           <span className="text-lg font-semibold text-slate-900 dark:text-slate-100 tracking-tight truncate min-w-0 flex-1 mr-2 dir-rtl:mr-0 dir-rtl:ml-2">
-            {t.appTitle}
+            {t.menuTitle}
           </span>
 
           <div className="flex items-center shrink-0">
@@ -623,11 +664,10 @@ export function SideMenu({
                       ref={(node) => {
                         rowRefs.current[category.id] = node;
                       }}
-                      data-fixed-color={isDragging ? undefined : 'true'}
                       className={`w-full min-h-[44px] px-3 py-2 rounded-none border-x-0 border-t-0 border-b flex items-center transition-colors ${
                         isDragging
-                          ? 'bg-blue-50/90 dark:bg-blue-950/50 border-blue-400 dark:border-blue-600 ring-2 ring-inset ring-blue-500/50'
-                          : `${category.accentBg} ${category.accentBorder}`
+                          ? 'bg-white dark:bg-slate-900 border-blue-400 dark:border-blue-600 ring-2 ring-inset ring-blue-500/50'
+                          : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800'
                       }`}
                     >
                       <div
@@ -640,6 +680,13 @@ export function SideMenu({
                       >
                         <GripVertical className="w-4 h-4" aria-hidden="true" />
                       </div>
+
+                      <span
+                        data-fixed-color="true"
+                        className={`w-5 h-5 flex items-center justify-center shrink-0 mr-2 dir-rtl:mr-0 dir-rtl:ml-2 ${category.accentText}`}
+                      >
+                        <CategoryMenuSymbol id={category.id} />
+                      </span>
 
                       <div className="flex-1 min-w-0 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 truncate mr-1.5 dir-rtl:mr-0 dir-rtl:ml-1.5">
                         {categoryTitle}
@@ -694,11 +741,16 @@ export function SideMenu({
                           key={category.id}
                           type="button"
                           data-no-press="true"
-                          data-fixed-color="true"
                           onClick={() => onRestoreCategory(category.id)}
                           aria-label={t.restoreCategory(categoryTitle)}
-                          className={`w-full min-h-[44px] px-4 py-2.5 rounded-none border-x-0 border-t-0 border-b ${category.accentBg} ${category.accentBorder} opacity-85 hover:opacity-100 flex items-center justify-between text-left dir-rtl:text-right transition-opacity cursor-pointer focus:outline-none`}
+                          className="w-full min-h-[44px] px-4 py-2.5 rounded-none border-x-0 border-t-0 border-b bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 opacity-85 hover:opacity-100 flex items-center justify-between text-left dir-rtl:text-right transition-opacity cursor-pointer focus:outline-none"
                         >
+                          <span
+                            data-fixed-color="true"
+                            className={`w-5 h-5 flex items-center justify-center shrink-0 mr-2.5 dir-rtl:mr-0 dir-rtl:ml-2.5 ${category.accentText}`}
+                          >
+                            <CategoryMenuSymbol id={category.id} />
+                          </span>
                           <span className="flex-1 min-w-0 text-sm font-semibold text-slate-900 dark:text-slate-100 truncate mr-2 dir-rtl:mr-0 dir-rtl:ml-2">
                             {categoryTitle}
                           </span>
@@ -721,15 +773,24 @@ export function SideMenu({
                     key={category.id}
                     type="button"
                     data-no-press="true"
-                    data-fixed-color="true"
                     onClick={() => handleNavigate(category.id)}
-                    className={`w-full min-h-[46px] px-4 py-3 rounded-none border-x-0 border-t-0 border-b flex items-center text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
+                    className={`w-full min-h-[46px] px-4 py-3 rounded-none border-x-0 border-t-0 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50/70 dark:hover:bg-slate-800/70 flex items-center text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
                       isActive
-                        ? `${category.accentBg} ${category.accentBorder} text-slate-900 dark:text-slate-100`
-                        : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
+                        ? 'text-slate-900 dark:text-slate-100'
+                        : 'text-slate-800 dark:text-slate-100'
                     }`}
                   >
-                    <div className="w-full text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    <span
+                      data-fixed-color="true"
+                      className={`w-5 h-5 flex items-center justify-center shrink-0 mr-2.5 dir-rtl:mr-0 dir-rtl:ml-2.5 ${category.accentText}`}
+                    >
+                      <CategoryMenuSymbol id={category.id} />
+                    </span>
+                    <div
+                      className={`flex-1 min-w-0 text-sm truncate ${
+                        isActive ? 'font-bold' : 'font-semibold'
+                      } text-slate-900 dark:text-slate-100`}
+                    >
                       {t.sections[category.id]}
                     </div>
                   </button>
@@ -746,10 +807,10 @@ export function SideMenu({
             type="button"
             data-no-press="true"
             onClick={() => handleNavigate('phone')}
-            className={`w-full min-h-[44px] px-4 py-2.5 rounded-none border-x-0 border-t-0 border-b flex flex-col text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
+            className={`w-full min-h-[44px] px-4 py-2.5 rounded-none border-x-0 border-t-0 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50/70 dark:hover:bg-slate-800/70 flex flex-col text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
               activeSection === 'phone'
-                ? 'bg-blue-50/70 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-slate-900 dark:text-slate-100'
-                : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
+                ? 'text-slate-900 dark:text-slate-100'
+                : 'text-slate-800 dark:text-slate-100'
             }`}
           >
             <div className="w-full flex items-center">
@@ -783,10 +844,10 @@ export function SideMenu({
             type="button"
             data-no-press="true"
             onClick={() => handleNavigate('sd')}
-            className={`w-full min-h-[44px] px-4 py-2.5 rounded-none border-x-0 border-t-0 border-b flex flex-col text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
+            className={`w-full min-h-[44px] px-4 py-2.5 rounded-none border-x-0 border-t-0 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50/70 dark:hover:bg-slate-800/70 flex flex-col text-left dir-rtl:text-right transition-colors cursor-pointer focus:outline-none ${
               activeSection === 'sd'
-                ? 'bg-teal-50/70 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-slate-900 dark:text-slate-100'
-                : 'bg-slate-50/70 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800'
+                ? 'text-slate-900 dark:text-slate-100'
+                : 'text-slate-800 dark:text-slate-100'
             }`}
           >
             <div className="w-full flex items-center">

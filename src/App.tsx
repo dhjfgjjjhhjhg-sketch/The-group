@@ -706,8 +706,9 @@ export default function App() {
   };
 
   const handleOpenMenu = useCallback(() => {
+    if (showSplash || !onboardingDone) return;
     setIsMenuOpen(true);
-  }, []);
+  }, [showSplash, onboardingDone]);
 
   const handleCloseMenu = useCallback(() => {
     setIsMenuOpen(false);
@@ -1280,7 +1281,8 @@ export default function App() {
       <SideMenu
         t={t}
         isRtl={isRtl}
-        isOpen={isMenuOpen}
+        isOpen={isMenuOpen && !showSplash && onboardingDone}
+        gestureDisabled={showSplash || !onboardingDone}
         activeSection={activeSection}
         categoryOrder={menuCategoryOrder}
         hiddenCategoryIds={menuHiddenCategoryIds}

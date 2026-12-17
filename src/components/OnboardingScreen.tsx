@@ -10,6 +10,7 @@ import {
   Image as ImageIcon,
   Loader2,
   Mic,
+  ScanSearch,
   ShieldCheck,
   Smartphone,
 } from 'lucide-react';
@@ -208,7 +209,10 @@ export function OnboardingScreen({ t, onRunScan, onComplete }: OnboardingScreenP
     const notifActive = perms.notifications || pendingToggle === 'notifications';
 
     return (
-      <div className="fixed inset-0 z-40 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 flex flex-col overflow-hidden">
+      <div
+        data-no-drawer-drag="true"
+        className="fixed inset-0 z-[55] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 flex flex-col overflow-hidden"
+      >
         <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 pt-10 pb-6 flex flex-col items-center">
           <div className="w-full max-w-md flex flex-col items-center text-center">
             <div
@@ -417,7 +421,10 @@ export function OnboardingScreen({ t, onRunScan, onComplete }: OnboardingScreenP
   }
 
   return (
-    <div className="fixed inset-0 z-40 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 flex flex-col overflow-hidden">
+    <div
+      data-no-drawer-drag="true"
+      className="fixed inset-0 z-[55] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 flex flex-col overflow-hidden"
+    >
       <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 pt-10 pb-6 flex flex-col items-center">
         <div className="w-full max-w-md flex flex-col items-center text-center">
           <div
@@ -435,8 +442,8 @@ export function OnboardingScreen({ t, onRunScan, onComplete }: OnboardingScreenP
                 aria-hidden="true"
               />
             ) : (
-              <Loader2
-                className="w-8 h-8 text-blue-600 dark:text-blue-400 animate-spin"
+              <ScanSearch
+                className="w-8 h-8 text-blue-600 dark:text-blue-400 animate-pulse"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
