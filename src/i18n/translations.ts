@@ -160,6 +160,7 @@ export interface Translations {
   scannerRowScanning: string;
   scannerRowDone: string;
   enterAppButton: string;
+  showOnboardingAgain: string;
 }
 
 export const LANGUAGE_OPTIONS: { id: LanguageOption; label: string; dir: 'rtl' | 'ltr' }[] = [
@@ -331,8 +332,8 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     shareDocumentOption: 'שיתוף המסמך',
     shareDocumentOptionDesc: 'שליחה בוואטסאפ, דוא״ל או אפליקציות אחרות',
     openWithAppWebHint: 'פתיחה באמצעות אפליקציות המכשיר זמינה בטלפון האנדרואיד',
-    onboardingPermTitle: 'הרשאות כניסה ראשונית',
-    onboardingPermSubtitle: 'אשרו את ההרשאות הבאות כדי שנוכל לסרוק ולנהל את הקבצים במכשיר',
+    onboardingPermTitle: 'הרשאות',
+    onboardingPermSubtitle: '',
     permFilesTitle: 'אישור קריאת קבצים',
     permFilesDesc: 'גישה לקריאה וניהול של קבצים ותיקיות במכשיר',
     permInstallTitle: 'אישור התקנה ממקורות לא ידועים',
@@ -355,6 +356,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     scannerRowScanning: 'סורק...',
     scannerRowDone: 'הסתיים',
     enterAppButton: 'לאפליקציה',
+    showOnboardingAgain: 'הצגת מסך הרשאות וסריקה',
   },
   ar: {
     appTitle: 'ملفاتي',
@@ -517,8 +519,8 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     shareDocumentOption: 'مشاركة المستند',
     shareDocumentOptionDesc: 'إرسال عبر واتساب أو البريد أو تطبيقات أخرى',
     openWithAppWebHint: 'الفتح عبر تطبيقات الهاتف متاح في تطبيق أندرويد',
-    onboardingPermTitle: 'أذونات التشغيل الأول',
-    onboardingPermSubtitle: 'يرجى منح الأذونات التالية ليتمكن التطبيق من فحص ملفات جهازك وإدارتها',
+    onboardingPermTitle: 'الأذونات',
+    onboardingPermSubtitle: '',
     permFilesTitle: 'إذن قراءة الملفات',
     permFilesDesc: 'الوصول إلى قراءة وإدارة الملفات والمجلدات على الجهاز',
     permInstallTitle: 'إذن التثبيت من مصادر غير معروفة',
@@ -541,6 +543,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     scannerRowScanning: 'جاري الفحص...',
     scannerRowDone: 'مكتمل',
     enterAppButton: 'إلى التطبيق',
+    showOnboardingAgain: 'عرض شاشة الأذونات والفحص',
   },
   ru: {
     appTitle: 'Мои файлы',
@@ -709,8 +712,8 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     shareDocumentOption: 'Поделиться документом',
     shareDocumentOptionDesc: 'Отправить через WhatsApp, почту или другие приложения',
     openWithAppWebHint: 'Выбор установленных приложений доступен на телефоне Android',
-    onboardingPermTitle: 'Первичная настройка разрешений',
-    onboardingPermSubtitle: 'Разрешите доступ, чтобы приложение могло сканировать и управлять файлами',
+    onboardingPermTitle: 'Разрешения',
+    onboardingPermSubtitle: '',
     permFilesTitle: 'Доступ к чтению файлов',
     permFilesDesc: 'Просмотр и управление файлами и папками на устройстве',
     permInstallTitle: 'Установка из неизвестных источников',
@@ -733,6 +736,7 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     scannerRowScanning: 'Сканирование...',
     scannerRowDone: 'Готово',
     enterAppButton: 'В приложение',
+    showOnboardingAgain: 'Показать экран разрешений и сканирования',
   },
   en: {
     appTitle: 'My Files',
@@ -895,8 +899,8 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     shareDocumentOption: 'Share document',
     shareDocumentOptionDesc: 'Send via WhatsApp, email, or other apps',
     openWithAppWebHint: 'Opening with device apps is available in the Android app',
-    onboardingPermTitle: 'First-Time Setup',
-    onboardingPermSubtitle: 'Grant the following permissions so the app can scan and manage your files',
+    onboardingPermTitle: 'Permissions',
+    onboardingPermSubtitle: '',
     permFilesTitle: 'Read Files Permission',
     permFilesDesc: 'Access to read and manage files and folders on your device',
     permInstallTitle: 'Install Unknown Apps',
@@ -919,5 +923,6 @@ export const TRANSLATIONS: Record<LanguageOption, Translations> = {
     scannerRowScanning: 'Scanning...',
     scannerRowDone: 'Done',
     enterAppButton: 'Open App',
+    showOnboardingAgain: 'Show Permissions & Scan Screen',
   },
 };

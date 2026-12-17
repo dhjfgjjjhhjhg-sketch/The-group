@@ -30,6 +30,7 @@ import {
   DeviceStorageStats,
   extractZipArchive,
   extractZipEntriesToFolder,
+  formatStorageSize,
   getDeviceStorageStats,
   getFileUniqueKey,
   installApkOnDevice,
@@ -103,11 +104,7 @@ function readStoredLanguage(): LanguageOption {
 }
 
 function readStoredOnboardingDone(): boolean {
-  try {
-    return window.localStorage.getItem('myfiles_onboarding_v2_done') === 'true';
-  } catch {
-    return false;
-  }
+  return false;
 }
 
 function readStoredStringArray(key: string): string[] {
@@ -278,16 +275,19 @@ export default function App() {
     readStoredStringArray('myfiles_recent_keys')
   );
 
+  const splashTimerRef = useRef<number | null>(null);
+  const fadeTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
-    const fadeTimer = window.setTimeout(() => {
+    fadeTimerRef.current = window.setTimeout(() => {
       setSplashFading(true);
     }, 2700);
-    const hideTimer = window.setTimeout(() => {
+    splashTimerRef.current = window.setTimeout(() => {
       setShowSplash(false);
     }, 3000);
     return () => {
-      window.clearTimeout(fadeTimer);
-      window.clearTimeout(hideTimer);
+      if (fadeTimerRef.current) window.clearTimeout(fadeTimerRef.current);
+      if (splashTimerRef.current) window.clearTimeout(splashTimerRef.current);
     };
   }, []);
 
@@ -361,7 +361,45 @@ export default function App() {
           return updated;
         });
 
-        return result;
+        // Compute real counts for each category
+        const images = result.flatFiles.filter(
+          (f) => f.kind === 'image' || f.kind === 'video'
+        ).length;
+        const docs = result.flatFiles.filter(
+          (f) => f.kind === 'doc' || f.kind === 'pdf'
+        ).length;
+        const downloads_apps = result.flatFiles.filter(
+          (f) =>
+            f.kind === 'apk' ||
+            f.path.toLowerCase().includes('download') ||
+            f.path.toLowerCase().includes('downloads')
+        ).length;
+        const audio = result.flatFiles.filter(
+          (f) =>
+            f.kind === 'audio' ||
+            f.path.toLowerCase().includes('recording') ||
+            f.path.toLowerCase().includes('music')
+        ).length;
+        const cleanablesDetected = detectCleanables(result.flatFiles);
+        const duplicates =
+          cleanablesDetected.duplicateCopiesCount + cleanablesDetected.unusedAppsCount;
+
+        const storage = stats.phone
+          ? `${formatStorageSize(stats.phone.usedBytes)} / ${formatStorageSize(stats.phone.totalBytes)}`
+          : '';
+
+        return {
+          ...result,
+          stats,
+          counts: {
+            storage,
+            images,
+            docs,
+            downloads_apps,
+            audio,
+            duplicates,
+          },
+        };
       } catch (error: unknown) {
         const msg =
           error instanceof Error
@@ -379,7 +417,9 @@ export default function App() {
 
   useEffect(() => {
     if (!onboardingDone) return;
-    void runStorageScan(true);
+    if (!hasScannedDataRef.current) {
+      void runStorageScan(false);
+    }
 
     const handlePermissionOrResume = () => {
       void runStorageScan(true);
@@ -1237,6 +1277,30 @@ export default function App() {
       // ignore storage access issues
     }
     setOnboardingDone(true);
+
+    if (fadeTimerRef.current) window.clearTimeout(fadeTimerRef.current);
+    if (splashTimerRef.current) window.clearTimeout(splashTimerRef.current);
+
+    setSplashFading(false);
+    setShowSplash(true);
+
+    fadeTimerRef.current = window.setTimeout(() => {
+      setSplashFading(true);
+    }, 2000);
+
+    splashTimerRef.current = window.setTimeout(() => {
+      setShowSplash(false);
+    }, 2300);
+  }, []);
+
+  const handleRunScannerFromOnboarding = useCallback(async () => {
+    const res = await runStorageScan(true);
+    return res ? res.counts : null;
+  }, [runStorageScan]);
+
+  const handleOpenOnboarding = useCallback(() => {
+    setActiveSection('home');
+    setOnboardingDone(false);
   }, []);
 
   return (
@@ -1248,7 +1312,7 @@ export default function App() {
       {!onboardingDone && (
         <OnboardingScreen
           t={t}
-          onRunScan={() => runStorageScan(true)}
+          onRunScan={handleRunScannerFromOnboarding}
           onComplete={handleCompleteOnboarding}
         />
       )}
@@ -1334,6 +1398,7 @@ export default function App() {
             onChangeTheme={setTheme}
             onChangeAccentColor={setAccentColor}
             onChangeLanguage={setLanguage}
+            onOpenOnboarding={handleOpenOnboarding}
           />
         ) : (
           <FilesBrowserView

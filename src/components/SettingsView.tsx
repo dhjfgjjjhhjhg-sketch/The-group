@@ -12,6 +12,7 @@ interface SettingsViewProps {
   onChangeTheme: (theme: ThemeOption) => void;
   onChangeAccentColor: (accent: AccentColorOption) => void;
   onChangeLanguage: (language: LanguageOption) => void;
+  onOpenOnboarding?: () => void;
 }
 
 export function SettingsView({
@@ -24,6 +25,7 @@ export function SettingsView({
   onChangeTheme,
   onChangeAccentColor,
   onChangeLanguage,
+  onOpenOnboarding,
 }: SettingsViewProps) {
   const fontSizeOptions: { id: FontSizeOption; label: string }[] = [
     { id: 'small', label: t.fontSmall },
@@ -187,6 +189,23 @@ export function SettingsView({
               })}
             </div>
           </div>
+
+          {/* Permissions & Scanner */}
+          {onOpenOnboarding && (
+            <div className="px-3 sm:px-4 py-4">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-2.5">
+                {t.onboardingPermTitle}
+              </h2>
+              <button
+                type="button"
+                data-no-press="true"
+                onClick={onOpenOnboarding}
+                className="w-full min-h-[46px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm font-medium transition-colors cursor-pointer flex items-center justify-center focus:outline-none"
+              >
+                {t.showOnboardingAgain}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </section>

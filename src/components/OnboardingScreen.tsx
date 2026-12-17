@@ -25,9 +25,18 @@ import {
 } from '../utils/fileScanner';
 import { ApkIcon } from './ApkIcon';
 
+export interface ScanResultStats {
+  storage: string;
+  images: number;
+  docs: number;
+  downloads_apps: number;
+  audio: number;
+  duplicates: number;
+}
+
 interface OnboardingScreenProps {
   t: Translations;
-  onRunScan: () => Promise<unknown>;
+  onRunScan: () => Promise<ScanResultStats | null>;
   onComplete: () => void;
 }
 
@@ -45,6 +54,7 @@ export function OnboardingScreen({ t, onRunScan, onComplete }: OnboardingScreenP
   const [activeRowIndex, setActiveRowIndex] = useState(0);
   const [completedRows, setCompletedRows] = useState(0);
   const [scanFinished, setScanFinished] = useState(false);
+  const [rowDetails, setRowDetails] = useState<Partial<Record<string, string>>>({});
 
   const onRunScanRef = useRef(onRunScan);
   onRunScanRef.current = onRunScan;
@@ -173,27 +183,62 @@ export function OnboardingScreen({ t, onRunScan, onComplete }: OnboardingScreenP
     const scanPromise = onRunScanRef.current().catch(() => null);
 
     const runProgress = async () => {
-      for (let i = 0; i < totalScanRows; i += 1) {
-        if (cancelled) return;
-        setActiveRowIndex(i);
+      setActiveRowIndex(0);
 
-        // On the final row, ensure the real scan has completed before finishing
-        if (i === totalScanRows - 1) {
-          await Promise.all([
-            new Promise((resolve) => window.setTimeout(resolve, 420)),
-            scanPromise,
-          ]);
-        } else {
-          await new Promise((resolve) => window.setTimeout(resolve, 360));
-        }
+      // Perform the real full storage scan on the device
+      const stats = await onRunScanRef.current().catch(() => null);
+      if (cancelled) return;
 
-        if (cancelled) return;
-        setCompletedRows(i + 1);
+      if (stats) {
+        setRowDetails({
+          storage: stats.storage || t.scannerRowDone,
+          images: t.formatItemsCount(stats.images),
+          docs: t.formatItemsCount(stats.docs),
+          downloads_apps: t.formatItemsCount(stats.downloads_apps),
+          audio: t.formatItemsCount(stats.audio),
+          duplicates:
+            stats.duplicates > 0
+              ? `${stats.duplicates} כפילויות`
+              : 'ללא כפילויות',
+        });
       }
 
-      if (!cancelled) {
-        setScanFinished(true);
-      }
+      // Complete Row 0 (storage)
+      setCompletedRows(1);
+      await new Promise((r) => window.setTimeout(r, 260));
+      if (cancelled) return;
+
+      // Complete Row 1 (images)
+      setActiveRowIndex(1);
+      await new Promise((r) => window.setTimeout(r, 260));
+      if (cancelled) return;
+      setCompletedRows(2);
+
+      // Complete Row 2 (docs)
+      setActiveRowIndex(2);
+      await new Promise((r) => window.setTimeout(r, 260));
+      if (cancelled) return;
+      setCompletedRows(3);
+
+      // Complete Row 3 (downloads_apps)
+      setActiveRowIndex(3);
+      await new Promise((r) => window.setTimeout(r, 260));
+      if (cancelled) return;
+      setCompletedRows(4);
+
+      // Complete Row 4 (audio)
+      setActiveRowIndex(4);
+      await new Promise((r) => window.setTimeout(r, 260));
+      if (cancelled) return;
+      setCompletedRows(5);
+
+      // Complete Row 5 (duplicates)
+      setActiveRowIndex(5);
+      await new Promise((r) => window.setTimeout(r, 260));
+      if (cancelled) return;
+      setCompletedRows(6);
+
+      setScanFinished(true);
     };
 
     void runProgress();
@@ -201,7 +246,7 @@ export function OnboardingScreen({ t, onRunScan, onComplete }: OnboardingScreenP
     return () => {
       cancelled = true;
     };
-  }, [step, totalScanRows]);
+  }, [step, t]);
 
   if (step === 'permissions') {
     const filesActive = perms.files || pendingToggle === 'files';
@@ -229,9 +274,11 @@ export function OnboardingScreen({ t, onRunScan, onComplete }: OnboardingScreenP
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
               {t.onboardingPermTitle}
             </h1>
-            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-sm">
-              {t.onboardingPermSubtitle}
-            </p>
+            {Boolean(t.onboardingPermSubtitle) && (
+              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-sm">
+                {t.onboardingPermSubtitle}
+              </p>
+            )}
 
             <div className="w-full mt-7 flex flex-col gap-3.5 text-left dir-rtl:text-right">
               {/* 1. Read Files Permission (Blue) */}
@@ -481,7 +528,9 @@ export function OnboardingScreen({ t, onRunScan, onComplete }: OnboardingScreenP
                       </div>
                       <div className="text-xs text-slate-500 dark:text-slate-400">
                         {isDone
-                          ? t.scannerRowDone
+                          ? rowDetails[item.id]
+                            ? `${t.scannerRowDone} (${rowDetails[item.id]})`
+                            : t.scannerRowDone
                           : isCurrent
                           ? t.scannerRowScanning
                           : t.scannerRowPending}
