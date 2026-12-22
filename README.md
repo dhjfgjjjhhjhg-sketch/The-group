@@ -8,11 +8,11 @@
 
 <br />
 
-<a href="https://github.com/OWNER/REPO/releases/latest/download/my-files.apk">
+<a href="https://github.com/dhjfgjjjhhjhg-sketch/The-group/releases/latest/download/my-files.apk">
   <img src="https://img.shields.io/badge/Download_APK-Latest_Build-2563EB?style=for-the-badge&logo=android&logoColor=white" alt="הורדת הבנייה האחרונה (APK)" />
 </a>
 
-**[להורדה ישירה של הבנייה האחרונה (`my-files.apk`)](https://github.com/OWNER/REPO/releases/latest/download/my-files.apk)**
+**[להורדה ישירה של הבנייה האחרונה (`my-files.apk`)](https://github.com/dhjfgjjjhhjhg-sketch/The-group/releases/latest/download/my-files.apk)**
 
 </div>
 
@@ -67,7 +67,7 @@ npm run build
 1. העלו את קבצי הפרויקט למאגר שלכם ב־GitHub.
 2. היכנסו ללשונית **Actions** בגיטהאב והריצו את ה־Workflow **`Build Android APK`** (או דחפו שינוי ל־`main` / `master`).
 3. בסיום כל בנייה אוטומטית, קובץ ההתקנה `my-files.apk` מפורסם אוטומטית להורדה ישירה (לא בתוך ZIP) ב־**Releases → latest**, ומופיע קישור לחיץ בעמוד ה־**Summary** של הבנייה (ובנוסף נשמר גם תחת **Artifacts → my-files-apk**).
-4. **הורדה ישירה של הבנייה האחרונה:** [לחץ כאן להורדת `my-files.apk`](https://github.com/OWNER/REPO/releases/latest/download/my-files.apk) או עבור אל [דף ה־Release האחרון](https://github.com/OWNER/REPO/releases/latest). *(הקישור ב־`README.md` מתעדכן אוטומטית לכתובת הריפוזיטורי שלך בסיום הבנייה הראשונה.)*
+4. **הורדה ישירה של הבנייה האחרונה:** [לחץ כאן להורדת `my-files.apk`](https://github.com/dhjfgjjjhhjhg-sketch/The-group/releases/latest/download/my-files.apk) או עבור אל [דף ה־Release האחרון](https://github.com/dhjfgjjjhhjhg-sketch/The-group/releases/latest). *(הקישור ב־`README.md` מתעדכן אוטומטית לכתובת הריפוזיטורי שלך בסיום הבנייה הראשונה.)*
 
 ## סמל האפליקציה
 
