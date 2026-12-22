@@ -50,6 +50,7 @@ export function DiagnosticsModal({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [successToast, setSuccessToast] = useState<string | null>(null);
 
   // Scan files and extract duplicates and unused apps without category partitions
   const cleanableItems = useMemo<CleanableDetectedItem[]>(() => {
@@ -115,6 +116,8 @@ export function DiagnosticsModal({
       await onDeleteEntries(targets);
       setSelectedIds(new Set());
       setShowConfirmModal(false);
+      setSuccessToast(t.diagCleanedSuccess(targets.length));
+      window.setTimeout(() => setSuccessToast(null), 3000);
     } catch {
       // ignore
     } finally {
@@ -180,6 +183,14 @@ export function DiagnosticsModal({
           <span>{allSelected ? t.deselectAll : t.selectAll}</span>
         </button>
       </div>
+
+      {/* Success Toast */}
+      {successToast && (
+        <div className="mx-4 mt-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-200 text-center flex items-center justify-center">
+          <Check className="w-4 h-4 shrink-0 mr-2 dir-rtl:mr-0 dir-rtl:ml-2" />
+          <span>{successToast}</span>
+        </div>
+      )}
 
       {/* Main Single List Area */}
       <div

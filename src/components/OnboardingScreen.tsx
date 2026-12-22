@@ -103,15 +103,13 @@ export function OnboardingScreen({ t, onRunScan, onComplete }: OnboardingScreenP
     key: keyof DevicePermissionsStatus,
     requester: () => Promise<boolean>
   ) => {
-    if (pendingToggle || perms[key]) return;
+    if (pendingToggle) return;
     setPendingToggle(key);
-    try {
-      const granted = await requester();
-      if (granted) {
-        setPerms((prev) => ({ ...prev, [key]: true }));
-      }
-    } finally {
-      setPendingToggle(null);
+    await new Promise((resolve) => window.setTimeout(resolve, 230));
+    const granted = await requester();
+    setPendingToggle(null);
+    if (granted) {
+      setPerms((prev) => ({ ...prev, [key]: true }));
     }
   };
 
@@ -251,9 +249,9 @@ export function OnboardingScreen({ t, onRunScan, onComplete }: OnboardingScreenP
   }, [step, t]);
 
   if (step === 'permissions') {
-    const filesActive = perms.files;
-    const installActive = perms.install;
-    const notifActive = perms.notifications;
+    const filesActive = perms.files || pendingToggle === 'files';
+    const installActive = perms.install || pendingToggle === 'install';
+    const notifActive = perms.notifications || pendingToggle === 'notifications';
 
     return (
       <div

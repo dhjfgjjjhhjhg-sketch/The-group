@@ -1886,7 +1886,8 @@ export async function getDevicePermissionsStatus(): Promise<DevicePermissionsSta
   return {
     files: false,
     install: false,
-    notifications: false,
+    notifications:
+      typeof Notification !== 'undefined' && Notification.permission === 'granted',
   };
 }
 

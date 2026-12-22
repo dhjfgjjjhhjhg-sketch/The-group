@@ -1,13 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
   Bluetooth,
   BrushCleaning,
   Check,
   CheckSquare,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   Download,
   ExternalLink,
@@ -18,7 +14,6 @@ import {
   Folder,
   FolderInput,
   FolderPlus,
-  HardDrive,
   Copy,
   Heart,
   Image as ImageIcon,
@@ -27,7 +22,6 @@ import {
   Mic,
   Music,
   Pencil,
-  Play,
   Search,
   Share2,
   Smartphone,
@@ -188,27 +182,6 @@ function FileThumbnail({
   }, [preview]);
 
   if (!preview || failed) return null;
-
-  if (entry.kind === 'video') {
-    return (
-      <div className={`absolute inset-0 pointer-events-none ${roundedClass} overflow-hidden bg-black/25`}>
-        <video
-          src={preview.url ? `${preview.url}#t=0.1` : undefined}
-          preload="metadata"
-          muted
-          playsInline
-          onLoadedData={() => setLoaded(true)}
-          onError={() => setFailed(true)}
-          className={`w-full h-full object-cover transition-opacity duration-150 ${
-            loaded ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
-        <div className="absolute top-1.5 left-1.5 dir-rtl:left-auto dir-rtl:right-1.5 z-10 w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center backdrop-blur-xs">
-          <Play className="w-2.5 h-2.5 fill-white ml-0.5 dir-rtl:ml-0 dir-rtl:mr-0.5" />
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className={`absolute inset-0 pointer-events-none ${roundedClass} overflow-hidden`}>
