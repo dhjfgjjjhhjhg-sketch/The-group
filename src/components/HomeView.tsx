@@ -3,7 +3,6 @@ import {
   Bluetooth,
   Clock,
   Download,
-  FileArchive,
   FileText,
   Heart,
   Image as ImageIcon,

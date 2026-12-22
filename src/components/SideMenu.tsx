@@ -6,7 +6,6 @@ import {
   ChevronUp,
   Clock,
   Download,
-  FileArchive,
   FileText,
   GripVertical,
   Heart,

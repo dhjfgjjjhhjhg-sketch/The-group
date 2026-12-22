@@ -4,26 +4,25 @@
   "description": "מנהל קבצים נקי ונוח לצפייה באחסון הטלפון, כרטיס חיצוני, אפליקציות, הורדות, גלריה ומסמכים.",
   "dir": "rtl",
   "lang": "he",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#f6f8fb",
   "theme_color": "#2563eb",
   "icons": [
     {
-      "src": "./app-icon.svg",
+      "src": "/app-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "./app-icon-maskable.svg",
+      "src": "/app-icon-maskable.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "maskable"
     },
     {
-      "src": "./app-icon.jpg",
+      "src": "/app-icon.jpg",
       "sizes": "512x512",
       "type": "image/jpeg",
       "purpose": "any"

@@ -1,4 +1,4 @@
-import { Check, FileArchive } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { AccentColorOption, FontSizeOption, LanguageOption, ThemeOption } from '../data/filesData';
 import { LANGUAGE_OPTIONS, Translations } from '../i18n/translations';
 
