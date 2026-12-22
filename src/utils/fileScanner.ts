@@ -1756,8 +1756,8 @@ export async function sendPhoneStorageNotification(
       if (Notification.permission === 'granted') {
         new Notification(title, {
           body,
-          icon: '/app-icon.svg',
-          badge: '/app-icon.svg',
+          icon: './app-icon.svg',
+          badge: './app-icon.svg',
         });
         return true;
       }
@@ -1766,8 +1766,8 @@ export async function sendPhoneStorageNotification(
         if (perm === 'granted') {
           new Notification(title, {
             body,
-            icon: '/app-icon.svg',
-            badge: '/app-icon.svg',
+            icon: './app-icon.svg',
+            badge: './app-icon.svg',
           });
           return true;
         }
