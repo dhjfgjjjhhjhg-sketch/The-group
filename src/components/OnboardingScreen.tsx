@@ -306,9 +306,6 @@ export function OnboardingScreen({ t, onRunScan, onComplete }: OnboardingScreenP
                     <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                       {t.permFilesTitle}
                     </div>
-                    <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug">
-                      {t.permFilesDesc}
-                    </div>
                   </div>
                 </div>
 
@@ -362,9 +359,6 @@ export function OnboardingScreen({ t, onRunScan, onComplete }: OnboardingScreenP
                     <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                       {t.permInstallTitle}
                     </div>
-                    <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug">
-                      {t.permInstallDesc}
-                    </div>
                   </div>
                 </div>
 
@@ -417,9 +411,6 @@ export function OnboardingScreen({ t, onRunScan, onComplete }: OnboardingScreenP
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                       {t.permNotifTitle}
-                    </div>
-                    <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug">
-                      {t.permNotifDesc}
                     </div>
                   </div>
                 </div>
